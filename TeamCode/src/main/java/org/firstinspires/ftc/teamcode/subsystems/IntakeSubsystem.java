@@ -51,7 +51,7 @@ public class IntakeSubsystem {
 
             case INTAKE:
                 setFrontIntake(-power);
-                Deflowerer.setPosition(0.3);
+                Deflowerer.setPosition(0);
                 break;
             case INTAKEFLOWER:
                 setFrontIntake(-power);
@@ -59,7 +59,7 @@ public class IntakeSubsystem {
                 break;
             case OUTTAKE:
                 setFrontIntake(power);
-                Deflowerer.setPosition(0.4);
+                Deflowerer.setPosition(0);
                 break;
 
             case IDLE:
