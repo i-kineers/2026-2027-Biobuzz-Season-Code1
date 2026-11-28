@@ -93,6 +93,7 @@ public class IntakeSubsystem {
                     stop();
                 });
     }
+//    This is next method is based on when we need to intake for flower during auto
     public Command autoOPMODEintakeFLOWER(long durationMs){
         return Command.build()
 
