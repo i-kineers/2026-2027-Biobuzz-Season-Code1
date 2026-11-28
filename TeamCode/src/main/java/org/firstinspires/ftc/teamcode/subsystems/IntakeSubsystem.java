@@ -4,6 +4,7 @@ import com.pedropathing.ivy.Command;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
@@ -12,15 +13,17 @@ public class IntakeSubsystem {
     private static final double GATE_POSITION_STEP = 0.05;
 
     private final DcMotor frontIntake;
+    private final Servo Deflowerer;
 
     // Keep tuned presets between loops; reset them when this subsystem is recreated.
 
-    public enum IntakeState {IDLE, INTAKE, OUTTAKE}
+    public enum IntakeState {IDLE, INTAKE,INTAKEFLOWER, OUTTAKE}
     public IntakeState currentIntakeState = IntakeState.IDLE;
     private final ElapsedTime autoIntakeTimer = new ElapsedTime();
 
     public IntakeSubsystem(HardwareMap hardwareMap) {
         frontIntake = hardwareMap.get(DcMotor.class, "intake");
+        Deflowerer = hardwareMap.get(Servo.class, "Deflowerer");
         frontIntake.setDirection(DcMotor.Direction.FORWARD);
         frontIntake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
     }
@@ -30,12 +33,15 @@ public class IntakeSubsystem {
         if (gamepad.left_trigger > 0.1) {
             currentIntakeState = IntakeState.INTAKE;
 
+        } else if (gamepad.right_trigger > 0.1) {
+            currentIntakeState = IntakeState.INTAKEFLOWER;
+
         } else if (gamepad.left_bumper) {
             currentIntakeState = IntakeState.OUTTAKE;
 
-        } else {
+         } else {
             currentIntakeState = IntakeState.IDLE;
-        }
+         }
 
         intakeFSM(power);
     }
@@ -45,14 +51,20 @@ public class IntakeSubsystem {
 
             case INTAKE:
                 setFrontIntake(-power);
+                Deflowerer.setPosition(0);
                 break;
-
+            case INTAKEFLOWER:
+                setFrontIntake(-power);
+                Deflowerer.setPosition(1);
+                break;
             case OUTTAKE:
                 setFrontIntake(power);
+                Deflowerer.setPosition(0);
                 break;
 
             case IDLE:
                 setFrontIntake(0);
+                Deflowerer.setPosition(0);
                 break;
         }
     }
@@ -81,6 +93,27 @@ public class IntakeSubsystem {
                     stop();
                 });
     }
+//    This is next method is based on when we need to intake for flower during auto
+    public Command autoOPMODEintakeFLOWER(long durationMs){
+        return Command.build()
+
+                .setStart(() -> {
+                    currentIntakeState = IntakeState.INTAKEFLOWER;
+                    autoIntakeTimer.reset();
+                })
+
+                .setExecute(() -> {
+                    intakeFSM(1);
+                })
+
+                .setDone(() ->
+                        autoIntakeTimer.milliseconds() >= durationMs
+                )
+
+                .setEnd(endCondition -> {
+                    stop();
+                });
+    }
 
     public void addTelemetry(Telemetry telemetry) {
         telemetry.addData("Intake state", currentIntakeState);
@@ -90,5 +123,6 @@ public class IntakeSubsystem {
     public void stop() {
         currentIntakeState = IntakeState.IDLE;
         setFrontIntake(0);
+        Deflowerer.setPosition(0);
     }
 }
