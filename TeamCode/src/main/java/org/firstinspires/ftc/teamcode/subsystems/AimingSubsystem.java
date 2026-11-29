@@ -30,6 +30,8 @@ public class AimingSubsystem {
     private Boolean previousAudienceSide = null;
     private boolean aimLocked = false;
 
+    private static final double[] TAG_POSITIONS = {-6.5, -2.75, 2.75, 6.5};
+
     public AimingSubsystem(VisionSubsystem visionSubsystem, Controller headingController, boolean isBlue) {
         this.visionSubsystem = visionSubsystem;
         this.headingController = headingController;
@@ -155,48 +157,119 @@ public class AimingSubsystem {
         return Angle.normalize(odometryHeading + VISION_WEIGHT * visionCorrection);
     }
 
-    private double calculateMidpointAngle(Pose robot, boolean isAudienceSide) {
-        double robotHeading = Math.toDegrees(robot.heading());
-        robotHeading = (robotHeading % 360 + 360) % 360;
 
-        // Shooter faces opposite the robot's forward direction
-        double shooterHeading = (robotHeading + 180) % 360;
+    private double calculateMidpointAngle(Pose robot, boolean isAudienceSide) {
+
+        double robotHeading = robot.heading();
+        double shooterHeading = robotHeading + SHOOTER_OFFSET;
 
         double[] angles = visionSubsystem.getTagAngles(isAudienceSide, isBlue);
 
-        // Make sure both tags are detected
-        if (angles == null || angles.length < 2 || !Double.isFinite(angles[0]) || !Double.isFinite(angles[1])) {
+        if (angles == null || angles.length != TAG_POSITIONS.length) {
             return Double.NaN;
         }
 
-        // Convert Limelight angles into reference angles
-        double theta1 = Math.toRadians(shooterHeading - angles[0]);
-        double theta2 = Math.toRadians(shooterHeading - angles[1]);
+        double[] cotangents = new double[angles.length];
 
-        double sin1 = Math.sin(theta1);
-        double sin2 = Math.sin(theta2);
+        double sumPosition = 0.0;
+        double sumCotangent = 0.0;
 
-        if (Math.abs(sin1) < 1e-6
-                || Math.abs(sin2) < 1e-6
-                || sin1 * sin2 < 0) {
+        int validTags = 0;
+        double viewingSide = 0.0;
+
+        // Step 1: Convert angles and calculate sums
+        for (int i = 0; i < angles.length; i++) {
+
+            cotangents[i] = Double.NaN;
+
+            if (!Double.isFinite(angles[i])) {
+                continue;
+            }
+
+            double theta = shooterHeading - Math.toRadians(angles[i]);
+
+            double sin = Math.sin(theta);
+
+            // Reject unstable angles
+            if (Math.abs(sin) < 1e-6) {
+                continue;
+            }
+
+            // Determine which side of the hive we are viewing
+            if (viewingSide == 0.0) {
+                viewingSide = Math.signum(sin);
+            } else if (viewingSide != Math.signum(sin)) {
+                return Double.NaN;
+            }
+
+            // Calculate cotangent
+            double cotangent = Math.cos(theta) / sin;
+
+            cotangents[i] = cotangent;
+
+            sumPosition += TAG_POSITIONS[i];
+            sumCotangent += cotangent;
+
+            validTags++;
+        }
+
+        // At least two AprilTags are required
+        if (validTags < 2) {
             return Double.NaN;
         }
 
-        // Calculate cotangents
-        double cot1 = 1.0 / Math.tan(theta1);
-        double cot2 = 1.0 / Math.tan(theta2);
+        // Step 2: Calculate averages
+        double meanPosition = sumPosition / validTags;
+        double meanCotangent = sumCotangent / validTags;
 
-        // Calculate geometric midpoint
-        double midpoint = Math.atan2(2.0, cot1 + cot2);
+        double numerator = 0.0;
+        double denominator = 0.0;
 
-        // Correct midpoint for the opposite viewing side
-        if (sin1 < 0) {
+        // Step 3: Calculate regression slope
+        for (int i = 0; i < angles.length; i++) {
+
+            if (!Double.isFinite(cotangents[i])) {
+                continue;
+            }
+
+            double positionDifference =
+                    TAG_POSITIONS[i] - meanPosition;
+
+            double cotangentDifference =
+                    cotangents[i] - meanCotangent;
+
+            numerator += positionDifference * cotangentDifference;
+
+            denominator += positionDifference * positionDifference;
+        }
+
+        if (denominator < 1e-6) {
+            return Double.NaN;
+        }
+
+        double slope = numerator / denominator;
+
+        // Step 4: Calculate regression intercept
+        double intercept = meanCotangent - slope * meanPosition;
+
+        if (!Double.isFinite(intercept)) {
+            return Double.NaN;
+        }
+
+        // Step 5: Calculate angle toward hive center
+        double midpoint = Math.atan2(1.0, intercept);
+
+        // Step 6: Correct for opposite viewing side
+        if (viewingSide < 0.0) {
             midpoint += Math.PI;
         }
 
-        // Return desired robot heading in degrees
-        return (Math.toDegrees(midpoint) + 180) % 360;
+        // Step 7: Convert to desired robot heading
+        double targetHeading = midpoint + SHOOTER_OFFSET;
+
+        return Math.toDegrees(Angle.normalize(targetHeading));
     }
+
 
     private boolean isAudienceSide(Pose robot) {
         return robot.y() < 71;

@@ -101,7 +101,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 
             telemetry.addData("Battery Voltage",
                     batteryVoltageSensor.getVoltage());
-           
+
             telemetry.addData("Raw Encoder TPS",
                     shooterEncoder.getVelocity());
 
