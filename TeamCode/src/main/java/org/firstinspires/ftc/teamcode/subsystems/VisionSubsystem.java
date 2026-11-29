@@ -23,7 +23,11 @@ public class VisionSubsystem {
 
     public void update() {
         result = limelight.getLatestResult();
-        if (result == null || !result.isValid()) {
+
+        if (result == null
+                || !result.isValid()
+                || result.getStaleness() > 100) {
+
             tags = null;
             return;
         }
@@ -33,28 +37,33 @@ public class VisionSubsystem {
 
     // Audience side is the left side if you are on the blue alliance
     public double[] getTagAngles(boolean isAudienceSide, boolean isBlue) {
-        double[] angles = new double[] { Double.NaN, Double.NaN };
-        if (tags == null) {
-            return angles;
-        }
+        double[] angles = {
+                Double.NaN,
+                Double.NaN,
+                Double.NaN,
+                Double.NaN
+        };
 
-        int firstId;
-        int secondId;
+        if (tags == null) return angles;
+
+        int[] targetIds;
 
         if (isBlue) {
-            firstId = isAudienceSide ? 39 : 43;
-            secondId = isAudienceSide ? 40 : 44;
+            targetIds = isAudienceSide
+                    ? new int[]{38, 39, 40, 41}
+                    : new int[]{42, 43, 44, 45};
         } else {
-            firstId = isAudienceSide ? 35 : 31;
-            secondId = isAudienceSide ? 36 : 32;
+            targetIds = isAudienceSide
+                    ? new int[]{34, 35, 36, 37}
+                    : new int[]{30, 31, 32, 33};
         }
 
         for (LLResultTypes.FiducialResult tag : tags) {
-            int id = tag.getFiducialId();
-            if (id == firstId) {
-                angles[0] = tag.getTargetXDegrees();
-            } else if (id == secondId) {
-                angles[1] = tag.getTargetXDegrees();
+            for (int i = 0; i < targetIds.length; i++) {
+                if (tag.getFiducialId() == targetIds[i]) {
+                    angles[i] = tag.getTargetXDegrees();
+                    break;
+                }
             }
         }
 
@@ -63,11 +72,21 @@ public class VisionSubsystem {
 
     public void addTelemetry(Telemetry telemetry, boolean isAudienceSide, boolean isBlue) {
         telemetry.addLine("===== APRIL TAGS =====");
+
         double[] angles = getTagAngles(isAudienceSide, isBlue);
-        telemetry.addData("Tag 1 TX", "%.2f", angles[0]);
-        telemetry.addData("Tag 2 TX", "%.2f", angles[1]);
-        telemetry.addData("Both Tags Detected",
-                Double.isFinite(angles[0]) && Double.isFinite(angles[1]));
+
+        int detectedTags = 0;
+
+        for (int i = 0; i < angles.length; i++) {
+            telemetry.addData("Tag " + (i + 1) + " TX", "%.2f", angles[i]);
+
+            if (Double.isFinite(angles[i])) {
+                detectedTags++;
+            }
+        }
+
+        telemetry.addData("Detected Tags", detectedTags + "/4");
+        telemetry.addData("Regression Available", detectedTags >= 2);
 
         telemetry.addLine("===== LIMELIGHT =====");
         getLimelightDebuggingTelemetry(telemetry);

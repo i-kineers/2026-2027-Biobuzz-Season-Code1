@@ -1,153 +1,232 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.qualcomm.robotcore.hardware.AnalogInput;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.Servo;
-
-import com.pedropathing.math.Pose;
-import com.pedropathing.utils.Angle;
-
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class TurretSubsystem {
 
-    private final Servo turret;
-    private final AimingSubsystem aimingSubsystem;
+    private final AimingSubsystem aim;
 
-    // Servo configuration
-    private static final double SERVO_RANGE = 270.0;
-    private static final double CENTER_POSITION = 0.5;
+    // Declaring hardware variables...
+    private CRServo turret;
+    private AnalogInput encoder;
 
-    private static final double MIN_POSITION = 0.05;
-    private static final double MAX_POSITION = 0.95;
+    // Encoder Values
+    private double voltage;
+    private double angle;
+    private double previousAngle = 0.0;
+    private double deltaAngle = 0.0;
+    private double accumulatedAngle = 0.0;
+    private final double MAX_VOLTAGE_OUTPUT = 3.2;
 
-    // Servo rotation / turret rotation
-    private static final double GEAR_RATIO = 1.0;
+    private final double GEAR_RATIO = 2.75;
 
-    // Change to -1.0 if the servo rotates backward
-    private static final double DIRECTION = 1.0;
+    private double turretAngle = 0.0;
 
-    // Mechanical turret limits
-    private static final double MIN_TURRET_ANGLE = -60.0;
-    private static final double MAX_TURRET_ANGLE = 60.0;
+    // PID Variables
+    private double kP = 0.015;
+    private double kI = 0.0;
+    private double kD = 0.0;
 
-    private double targetAngle = 0.0;
-    private double commandedAngle = 0.0;
-    private double servoPosition = CENTER_POSITION;
+    private double integral = 0.0;
+    private double previousError = 0.0;
 
-    private boolean targetReachable = false;
+    private double targetHeading = 0.0;
+    private double power = 0.0;
+
+    private final double MAX_POWER = 0.3;
+    private final double TOLERANCE = 1.0;
+
+    private final ElapsedTime timer = new ElapsedTime();
+    private boolean firstUpdate = true;
 
     public TurretSubsystem(HardwareMap hardwareMap, AimingSubsystem aimingSubsystem) {
-        this.aimingSubsystem = aimingSubsystem;
+        this.aim = aimingSubsystem;
 
-        turret = hardwareMap.get(Servo.class, "turret");
+        turret = hardwareMap.get(CRServo.class, "turret");
+        encoder = hardwareMap.get(AnalogInput.class, "encoder");
+
+        previousAngle = (encoder.getVoltage() / MAX_VOLTAGE_OUTPUT) * 360.0;
     }
 
-    public void autoAim(Pose robot) {
+    public TurretSubsystem(HardwareMap hardwareMap) {
+        this(hardwareMap, null);
+    }
 
-        // Get combined Limelight and odometry heading
-        double targetHeading = aimingSubsystem.getCombinedTargetHeading();
+    public void update() {
+        getEncoderAngle();
 
-        // Check whether targeting data is valid
-        if (!Double.isFinite(targetHeading) || !Double.isFinite(robot.heading())) {
-            targetReachable = false;
-            return;
+        double currentHeading = getTurretHeading();
+
+        double aimingHeading = Math.toDegrees(
+                aim.getCombinedTargetHeading()
+        );
+
+        double robotHeading = aim.getRobotHeadingDegrees();
+
+        double desiredTurretHeading = aimingHeading - robotHeading;
+
+        setTargetHeading(desiredTurretHeading);
+
+        double error = getAngleError(
+                targetHeading, currentHeading
+        );
+
+        power = calculatePID(error);
+
+        if (Math.abs(error) <= TOLERANCE) {
+            power = 0.0;
+            integral = 0.0;
         }
 
-        // Convert field heading into turret-relative angle
-        double turretAngle = Angle.normalizeSigned(targetHeading - robot.heading());
-
-        setTurretAngle(Math.toDegrees(turretAngle));
+        turret.setPower(power);
     }
 
-    public void setTurretAngle(double angleDegrees) {
+    public double calculatePID(double error) {
+        double dt = timer.seconds();
+        timer.reset();
 
-        if (!Double.isFinite(angleDegrees)) {
-            targetReachable = false;
-            return;
+        double derivative = 0.0;
+
+        if (!firstUpdate && dt > 0.0001 && dt < 0.1) {
+            integral += error * dt;
+            derivative = (error - previousError) / dt;
         }
 
-        targetAngle = angleDegrees;
+        firstUpdate = false;
+        previousError = error;
 
-        // Check mechanical reachability
-        targetReachable = angleDegrees >= MIN_TURRET_ANGLE && angleDegrees <= MAX_TURRET_ANGLE;
+        double output = (kP * error)
+                + (kI * integral)
+                + (kD * derivative);
 
-        // Apply mechanical rotation limits
-        double limitedAngle = Math.max(MIN_TURRET_ANGLE, Math.min(MAX_TURRET_ANGLE, angleDegrees));
-
-        // Account for gear ratio and direction
-        double servoAngle = limitedAngle * GEAR_RATIO * DIRECTION;
-
-        // Convert degrees into servo position
-        double requestedPosition = CENTER_POSITION + servoAngle / SERVO_RANGE;
-
-        // Check servo reachability
-        targetReachable = targetReachable && requestedPosition >= MIN_POSITION && requestedPosition <= MAX_POSITION;
-
-        // Apply servo position limits
-        servoPosition = Math.max(MIN_POSITION, Math.min(MAX_POSITION, requestedPosition));
-
-        // Calculate the final commanded turret angle
-        commandedAngle = (servoPosition - CENTER_POSITION) * SERVO_RANGE / (GEAR_RATIO * DIRECTION);
-
-        // Move the turret
-        turret.setPosition(servoPosition);
+        return Range.clip(output, -MAX_POWER, MAX_POWER);
     }
 
-    public void center() {
-        setTurretAngle(0.0);
+    public void resetPID() {
+        integral = 0.0;
+        previousError = 0.0;
+        firstUpdate = true;
+        timer.reset();
     }
 
-    public boolean isTargetReachable() {
-        return targetReachable;
+    public void stop() {
+        power = 0.0;
+        turret.setPower(0.0);
+        resetPID();
     }
 
-    public double getTargetAngle() {
-        return targetAngle;
+    public void setPID(double kP, double kI, double kD) {
+        this.kP = kP;
+        this.kI = kI;
+        this.kD = kD;
     }
 
-    public double getCommandedAngle() {
-        return commandedAngle;
+    public double getPower() {
+        return power;
     }
 
-    public double getServoPosition() {
-        return servoPosition;
+    public double getTargetHeading() {
+        return targetHeading;
+    }
+
+    public double getError() {
+        return getAngleError(targetHeading, getTurretHeading());
+    }
+
+    public double getRawEncoderAngle() {
+        return angle;
+    }
+
+    public double getEncoderVoltage() {
+        return voltage;
+    }
+
+    public double getAccumulatedEncoderAngle() {
+        return accumulatedAngle;
+    }
+
+    public double getIntegral() {
+        return integral;
+    }
+
+    public void setTargetHeading(double targetHeading) {
+        this.targetHeading = ((targetHeading % 360) + 360) % 360;
+    }
+
+    public double getAngleError(double target, double current) {
+        double error = target - current;
+
+        if (error > 180) {
+            error -= 360;
+        } else if (error < -180) {
+            error += 360;
+        }
+
+        return error;
+    }
+
+    public double getEncoderAngle() {
+        voltage = encoder.getVoltage();
+        angle = (voltage / MAX_VOLTAGE_OUTPUT) * 360.0;
+
+        deltaAngle = angle - previousAngle;
+
+        if (deltaAngle > 180) {
+            deltaAngle -= 360;
+        } else if (deltaAngle < -180) {
+            deltaAngle += 360;
+        }
+
+        previousAngle = angle;
+
+        accumulatedAngle += deltaAngle;
+
+        return accumulatedAngle;
+    }
+
+    public double getTurretAccumulatedAngle() {
+        return accumulatedAngle / GEAR_RATIO;
+    }
+
+    public double getTurretHeading() {
+        return ((getTurretAccumulatedAngle() % 360) + 360) % 360;
     }
 
     public void addTelemetry(Telemetry telemetry) {
-
         telemetry.addLine("===== TURRET =====");
 
-        telemetry.addData(
-                "Target Turret Angle",
-                "%.2f deg", targetAngle
-        );
+        // Encoder Data
+        telemetry.addLine("--- Encoder ---");
+        telemetry.addData("Encoder Voltage", "%.3f V", voltage);
+        telemetry.addData("Raw Encoder Angle", "%.2f deg", angle);
+        telemetry.addData("Encoder Delta Angle", "%.2f deg", deltaAngle);
+        telemetry.addData("Accumulated Encoder Angle", "%.2f deg", accumulatedAngle);
 
-        telemetry.addData(
-                "Commanded Turret Angle",
-                "%.2f deg", commandedAngle
-        );
+        // Turret Position Data
+        telemetry.addLine("--- Turret Position ---");
+        telemetry.addData("Turret Heading", "%.2f deg", getTurretHeading());
+        telemetry.addData("Accumulated Turret Angle", "%.2f deg", getTurretAccumulatedAngle());
+        telemetry.addData("Target Heading", "%.2f deg", targetHeading);
+        telemetry.addData("Heading Error", "%.2f deg", getError());
+        telemetry.addData("At Target", Math.abs(getError()) <= TOLERANCE);
 
-        telemetry.addData(
-                "Servo Position",
-                "%.3f", servoPosition
-        );
+        // PID Data
+        telemetry.addLine("--- PID Controller ---");
+        telemetry.addData("kP", kP);
+        telemetry.addData("kI", kI);
+        telemetry.addData("kD", kD);
+        telemetry.addData("Integral", "%.4f", integral);
+        telemetry.addData("Previous Error", "%.2f deg", previousError);
 
-        telemetry.addData(
-                "Target Reachable",
-                targetReachable
-        );
-
-        telemetry.addData(
-                "Vision Available",
-                aimingSubsystem.isVisionAvailable()
-        );
-
-        telemetry.addData(
-                "Combined Target Heading",
-                "%.2f deg",
-                Math.toDegrees(
-                        aimingSubsystem.getCombinedTargetHeading()
-                )
-        );
+        // Servo Data
+        telemetry.addLine("--- Servo ---");
+        telemetry.addData("Servo Power", "%.3f", power);
+        telemetry.addData("Maximum Power", MAX_POWER);
+        telemetry.addData("Power Saturated", Math.abs(power) >= MAX_POWER);
     }
 }
