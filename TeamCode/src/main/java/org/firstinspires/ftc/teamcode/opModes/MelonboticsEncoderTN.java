@@ -2,71 +2,28 @@ package org.firstinspires.ftc.teamcode.opModes;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.hardware.AnalogInput;
 
 @TeleOp(name = "TN Encoder Test", group = "Calibration")
 public class MelonboticsEncoderTN extends OpMode {
 
-    private DcMotor motor;
+    private AnalogInput encoder;
 
-    private final ElapsedTime windowTimer = new ElapsedTime();
-
-    private int previousPosition;
-    private int deltaPosition;
-    private double accumulatedDelta;
-    private double rpm;
-
-    private static final double COUNTS_PER_REV = 4096;
-    private static final double WINDOW_SECONDS = 0.5;
+    private double voltage;
+    private double angle;
 
     @Override
     public void init() {
-        motor = hardwareMap.get(DcMotor.class, "motor");
-
-        motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-    }
-
-    @Override
-    public void start() {
-        previousPosition = motor.getCurrentPosition();
-        accumulatedDelta = 0;
-        windowTimer.reset();
+        encoder = hardwareMap.get(AnalogInput.class, "encoder");
     }
 
     @Override
     public void loop() {
-        double motorPower = -gamepad1.left_stick_y * 0.3;
-        motor.setPower(motorPower);
+        voltage = encoder.getVoltage();
+        angle = (voltage / 3.3) * 360.0;
 
-        // Read quadrature position (multi-turn, no wrap)
-        int position = motor.getCurrentPosition();
-        deltaPosition = position - previousPosition;
-
-        // Accumulate over the window
-        accumulatedDelta += deltaPosition;
-
-        if (windowTimer.seconds() >= WINDOW_SECONDS) {
-            double elapsed = windowTimer.seconds();
-            rpm = (accumulatedDelta / COUNTS_PER_REV) * (60.0 / elapsed);
-
-            accumulatedDelta = 0;
-            windowTimer.reset();
-        }
-
-        previousPosition = position;
-
-        telemetry.addData("Motor Power", "%.2f", motorPower);
-        telemetry.addData("Position (counts)", position);
-        telemetry.addData("Position (deg)", position / COUNTS_PER_REV * 360.0);
-        telemetry.addData("RPM", "%.1f", rpm);
+        telemetry.addData("Voltage", voltage);
+        telemetry.addData("Angle", angle);
         telemetry.update();
-    }
-
-    @Override
-    public void stop() {
-        motor.setPower(0);
     }
 }

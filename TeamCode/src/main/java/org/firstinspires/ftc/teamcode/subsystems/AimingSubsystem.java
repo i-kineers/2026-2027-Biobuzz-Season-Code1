@@ -15,6 +15,7 @@ public class AimingSubsystem {
     private static final double VISION_SMOOTHING = 0.2;
     private static final double AIM_STOP_THRESHOLD = Math.toRadians(1.5);
     private static final double AIM_RESTART_THRESHOLD = Math.toRadians(2.5);
+    private double robotHeading = Double.NaN;
 
     // Goal coordinates use the same field frame as the localization pose.
     private final Pose oppGoalPose = new Pose(58.14, 60.56);
@@ -59,6 +60,8 @@ public class AimingSubsystem {
     }
 
     public void update(Pose robot) {
+        robotHeading = robot.heading();
+
         boolean currentAudienceSide = isAudienceSide(robot);
         if (previousAudienceSide != null && previousAudienceSide != currentAudienceSide) {
             resetTracking();
@@ -296,6 +299,14 @@ public class AimingSubsystem {
 
     public boolean isVisionAvailable() {
         return Double.isFinite(cameraTargetHeading);
+    }
+
+    public double getRobotHeadingRadians() {
+        return robotHeading;
+    }
+
+    public double getRobotHeadingDegrees() {
+        return Math.toDegrees(robotHeading);
     }
 
     public void addTelemetry(Telemetry telemetry, Pose robot, double angularVelocity) {
