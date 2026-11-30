@@ -6,14 +6,14 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
-public class MasterLogic {
+public class Robot {
 
     private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
     private final IntakeSubsystem intake;
     private final DriveSubsystem drive;
     private final ShooterSubsystem shooter;
 
-    public MasterLogic(HardwareMap hardwareMap, boolean isBlue, double startPoseX, double startPoseY, double heading) {
+    public Robot(HardwareMap hardwareMap, boolean isBlue, double startPoseX, double startPoseY, double heading) {
         intake = new IntakeSubsystem(hardwareMap);
         drive = new DriveSubsystem(hardwareMap, isBlue, startPoseX, startPoseY, heading);
         shooter = new ShooterSubsystem(hardwareMap);
