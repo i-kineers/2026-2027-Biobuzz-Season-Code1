@@ -18,7 +18,13 @@ public class AutoMasterLogic {
         intake = new IntakeSubsystem(hardwareMap);
         shooter = new ShooterSubsystem(hardwareMap);
     }
-    public Command autoOPMODEIntakeShooter(long intakeTime, long shooterTime) {
+    public Command autoOPMODEIntakeFLOWERShooter(long shooterTime, long intakeFLOWERTime) {
+        return parallel(
+                intake.autoOPMODEintakeFLOWER(intakeFLOWERTime),
+                shooter.autoOPMODEShoot(shooterTime)
+        );
+    }
+    public Command autoOPMODEIntakeShooter(long shooterTime, long intakeTime) {
         return parallel(
                 intake.autoOPMODEintake(intakeTime),
                 shooter.autoOPMODEShoot(shooterTime)
