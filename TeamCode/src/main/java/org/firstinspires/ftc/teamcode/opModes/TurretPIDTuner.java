@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
 
 @Configurable
@@ -15,7 +16,8 @@ import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem;
 public class TurretPIDTuner extends OpMode {
 
     private TurretSubsystem turret;
-    private TelemetryManager panelsTelemetry;
+    private TelemetryManager panels;
+    private Telemetry tunerTelemetry;
 
     // Live configurable PID values
     public static double kP = 0.015;
@@ -35,24 +37,41 @@ public class TurretPIDTuner extends OpMode {
 
     @Override
     public void init() {
+
         turret = new TurretSubsystem(hardwareMap);
 
-        panelsTelemetry =
-                PanelsTelemetry.INSTANCE.getTelemetry();
+        panels = PanelsTelemetry.INSTANCE.getTelemetry();
+        tunerTelemetry = panels.getWrapper();
 
         pidEnabled = false;
         turret.stop();
 
-        telemetry.addLine("Turret PID Tuner Initialized");
-        telemetry.addLine("Position turret near its center");
-        telemetry.update();
+        tunerTelemetry.addLine("Turret PID Tuner Initialized");
+        tunerTelemetry.addLine("Position turret near its center");
+        panels.update(telemetry);
+    }
+
+    @Override
+    public void init_loop() {
+
+        // Read encoder without enabling PID
+        turret.getEncoderAngle();
+
+        // Keep servo stopped
+        turret.stop();
+
+        // Display telemetry before pressing START
+        addTelemetry();
     }
 
     @Override
     public void start() {
+
         timer.reset();
         turret.resetPID();
+
         pidEnabled = false;
+        previousA = gamepad1.a;
     }
 
     @Override
@@ -74,15 +93,17 @@ public class TurretPIDTuner extends OpMode {
             pidEnabled = false;
         }
 
-        // Preset testing positions
+        // Center position
         if (gamepad1.dpad_up) {
             TARGET_HEADING = 0.0;
         }
 
+        // Right testing position
         if (gamepad1.dpad_right) {
             TARGET_HEADING = TEST_ANGLE;
         }
 
+        // Left testing position
         if (gamepad1.dpad_left) {
             TARGET_HEADING = 360.0 - TEST_ANGLE;
         }
@@ -104,67 +125,74 @@ public class TurretPIDTuner extends OpMode {
 
     private void addTelemetry() {
 
-        panelsTelemetry.addData(
+        // Debug status
+        tunerTelemetry.addData(
+                "DEBUG", "Telemetry Running");
+
+        // General information
+        tunerTelemetry.addData(
                 "PID Enabled", pidEnabled);
 
-        panelsTelemetry.addData(
+        tunerTelemetry.addData(
                 "Time (s)", timer.seconds());
 
         // PID coefficients
-        panelsTelemetry.addData("kP", kP);
-        panelsTelemetry.addData("kI", kI);
-        panelsTelemetry.addData("kD", kD);
+        tunerTelemetry.addData("kP", kP);
+        tunerTelemetry.addData("kI", kI);
+        tunerTelemetry.addData("kD", kD);
 
         // Heading data
-        panelsTelemetry.addData(
+        tunerTelemetry.addData(
                 "Target Heading",
                 turret.getTargetHeading());
 
-        panelsTelemetry.addData(
+        tunerTelemetry.addData(
                 "Current Heading",
                 turret.getTurretHeading());
 
-        panelsTelemetry.addData(
+        tunerTelemetry.addData(
                 "Accumulated Turret Angle",
                 turret.getTurretAccumulatedAngle());
 
-        panelsTelemetry.addData(
+        tunerTelemetry.addData(
                 "Angular Error",
                 turret.getError());
 
         // Servo data
-        panelsTelemetry.addData(
+        tunerTelemetry.addData(
                 "Servo Power",
                 turret.getPower());
 
-        // Encoder data
-        panelsTelemetry.addData(
+        // Encoder debugging
+        tunerTelemetry.addData(
                 "Encoder Voltage",
                 turret.getEncoderVoltage());
 
-        panelsTelemetry.addData(
+        tunerTelemetry.addData(
                 "Raw Encoder Angle",
                 turret.getRawEncoderAngle());
 
-        panelsTelemetry.addData(
+        tunerTelemetry.addData(
                 "Accumulated Encoder Angle",
                 turret.getAccumulatedEncoderAngle());
 
         // PID data
-        panelsTelemetry.addData(
+        tunerTelemetry.addData(
                 "Integral",
                 turret.getIntegral());
 
-        panelsTelemetry.addData(
+        tunerTelemetry.addData(
                 "At Target",
                 Math.abs(turret.getError()) <= 1.0);
 
         // Send to Panels and Driver Station
-        panelsTelemetry.update(telemetry);
+        panels.update(telemetry);
     }
 
     @Override
     public void stop() {
+
+        pidEnabled = false;
         turret.stop();
     }
 }
