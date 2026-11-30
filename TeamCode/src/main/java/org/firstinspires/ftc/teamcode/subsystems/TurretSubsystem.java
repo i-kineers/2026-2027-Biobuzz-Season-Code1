@@ -62,15 +62,17 @@ public class TurretSubsystem {
 
         double currentHeading = getTurretHeading();
 
-        double aimingHeading = Math.toDegrees(
-                aim.getCombinedTargetHeading()
-        );
+        if (aim != null) {
+            double aimingHeading = Math.toDegrees(
+                    aim.getCombinedTargetHeading()
+            );
 
-        double robotHeading = aim.getRobotHeadingDegrees();
+            double robotHeading = aim.getRobotHeadingDegrees();
 
-        double desiredTurretHeading = aimingHeading - robotHeading;
+            double desiredTurretHeading = aimingHeading - robotHeading;
 
-        setTargetHeading(desiredTurretHeading);
+            setTargetHeading(desiredTurretHeading);
+        }
 
         double error = getAngleError(
                 targetHeading, currentHeading

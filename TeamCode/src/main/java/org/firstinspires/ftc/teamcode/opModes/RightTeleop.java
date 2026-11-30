@@ -2,13 +2,13 @@ package org.firstinspires.ftc.teamcode.opModes;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import org.firstinspires.ftc.teamcode.subsystems.MasterLogic;
+import org.firstinspires.ftc.teamcode.subsystems.Robot;
 
 @TeleOp(name = "Right Teleop")
 public class RightTeleop extends OpMode {
 
     private boolean isBlue = true;
-    private MasterLogic master;
+    private Robot master;
 
     @Override
     public void init() {
@@ -37,7 +37,7 @@ public class RightTeleop extends OpMode {
 
     @Override
     public void start() {
-        master = new MasterLogic(hardwareMap, isBlue, 13.24, 92.26, 270);
+        master = new Robot(hardwareMap, isBlue, 13.24, 92.26, 270);
     }
 
     @Override

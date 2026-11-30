@@ -17,10 +17,6 @@ public class IntakeSubsystem {
 
     // Keep tuned presets between loops; reset them when this subsystem is recreated.
 
-    private final double deflowererDown = 0;
-    private final double deflowererUp = 1;
-    private double lastDeflowererPosition;
-
     public enum IntakeState {IDLE, INTAKE,INTAKEFLOWER, OUTTAKE}
     public IntakeState currentIntakeState = IntakeState.IDLE;
     private final ElapsedTime autoIntakeTimer = new ElapsedTime();
@@ -37,7 +33,7 @@ public class IntakeSubsystem {
         if (gamepad.left_trigger > 0.1) {
             currentIntakeState = IntakeState.INTAKE;
 
-        } else if (gamepad.aWasPressed()) {
+        } else if (gamepad.right_trigger > 0.1) {
             currentIntakeState = IntakeState.INTAKEFLOWER;
 
         } else if (gamepad.left_bumper) {
@@ -55,26 +51,22 @@ public class IntakeSubsystem {
 
             case INTAKE:
                 setFrontIntake(-power);
+                Deflowerer.setPosition(0);
                 break;
             case INTAKEFLOWER:
-                toggleDeflowerer();
+                setFrontIntake(-power);
+                Deflowerer.setPosition(1);
                 break;
             case OUTTAKE:
                 setFrontIntake(power);
-                Deflowerer.setPosition(deflowererUp);
+                Deflowerer.setPosition(0);
                 break;
 
             case IDLE:
                 setFrontIntake(0);
-                Deflowerer.setPosition(deflowererUp);
+                Deflowerer.setPosition(0);
                 break;
         }
-    }
-
-    public void toggleDeflowerer() {
-        lastDeflowererPosition = Deflowerer.getPosition();
-
-        Deflowerer.setPosition(lastDeflowererPosition == deflowererUp ? deflowererDown : deflowererUp);
     }
 
     public void setFrontIntake(double power) {
