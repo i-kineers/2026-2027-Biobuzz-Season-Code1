@@ -17,6 +17,10 @@ public class IntakeSubsystem {
 
     // Keep tuned presets between loops; reset them when this subsystem is recreated.
 
+    private final double deflowererDown = 0;
+    private final double deflowererUp = 1;
+    private double lastDeflowererPosition;
+
     public enum IntakeState {IDLE, INTAKE,INTAKEFLOWER, OUTTAKE}
     public IntakeState currentIntakeState = IntakeState.IDLE;
     private final ElapsedTime autoIntakeTimer = new ElapsedTime();
@@ -33,7 +37,7 @@ public class IntakeSubsystem {
         if (gamepad.left_trigger > 0.1) {
             currentIntakeState = IntakeState.INTAKE;
 
-        } else if (gamepad.right_trigger > 0.1) {
+        } else if (gamepad.aWasPressed()) {
             currentIntakeState = IntakeState.INTAKEFLOWER;
 
         } else if (gamepad.left_bumper) {
@@ -51,69 +55,40 @@ public class IntakeSubsystem {
 
             case INTAKE:
                 setFrontIntake(-power);
-                Deflowerer.setPosition(0);
                 break;
             case INTAKEFLOWER:
-                setFrontIntake(-power);
-                Deflowerer.setPosition(1);
+                toggleDeflowerer();
                 break;
             case OUTTAKE:
                 setFrontIntake(power);
-                Deflowerer.setPosition(0);
+                Deflowerer.setPosition(deflowererUp);
                 break;
 
             case IDLE:
                 setFrontIntake(0);
-                Deflowerer.setPosition(0);
+                Deflowerer.setPosition(deflowererUp);
                 break;
         }
+    }
+
+    public void toggleDeflowerer() {
+        lastDeflowererPosition = Deflowerer.getPosition();
+
+        Deflowerer.setPosition(lastDeflowererPosition == deflowererUp ? deflowererDown : deflowererUp);
+    }
+
+    public void lowerDeflowerer() {
+        Deflowerer.setPosition(deflowererDown);
+    }
+
+    public void raiseDeflowerer() {
+        Deflowerer.setPosition(deflowererUp);
     }
 
     public void setFrontIntake(double power) {
         frontIntake.setPower(power);
     }
 
-    public Command autoOPMODEintake(long durationMs){
-        return Command.build()
-
-                .setStart(() -> {
-                    currentIntakeState = IntakeState.INTAKE;
-                    autoIntakeTimer.reset();
-                })
-
-                .setExecute(() -> {
-                    intakeFSM(1);
-                })
-
-                .setDone(() ->
-                        autoIntakeTimer.milliseconds() >= durationMs
-                )
-
-                .setEnd(endCondition -> {
-                    stop();
-                });
-    }
-//    This is next method is based on when we need to intake for flower during auto
-    public Command autoOPMODEintakeFLOWER(long durationMs){
-        return Command.build()
-
-                .setStart(() -> {
-                    currentIntakeState = IntakeState.INTAKEFLOWER;
-                    autoIntakeTimer.reset();
-                })
-
-                .setExecute(() -> {
-                    intakeFSM(1);
-                })
-
-                .setDone(() ->
-                        autoIntakeTimer.milliseconds() >= durationMs
-                )
-
-                .setEnd(endCondition -> {
-                    stop();
-                });
-    }
 
     public void addTelemetry(Telemetry telemetry) {
         telemetry.addData("Intake state", currentIntakeState);
@@ -123,6 +98,6 @@ public class IntakeSubsystem {
     public void stop() {
         currentIntakeState = IntakeState.IDLE;
         setFrontIntake(0);
-        Deflowerer.setPosition(0);
+        raiseDeflowerer();
     }
 }

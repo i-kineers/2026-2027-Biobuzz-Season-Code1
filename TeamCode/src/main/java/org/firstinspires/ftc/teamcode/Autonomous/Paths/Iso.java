@@ -51,4 +51,8 @@ public class Iso {
     public Path shootToPark() {
         return Paths.line(point6, point7).tangent();
     }
+
+    public Pose getStartPose() {
+        return start;
+    }
 }
