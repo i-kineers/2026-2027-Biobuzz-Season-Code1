@@ -20,9 +20,9 @@ public class TurretPIDTuner extends OpMode {
     private Telemetry tunerTelemetry;
 
     // Live configurable PID values
-    public static double kP = 0.015;
+    public static double kP = 0.014;
     public static double kI = 0.0;
-    public static double kD = 0.0;
+    public static double kD = 0.001;
 
     // Live configurable target
     public static double TARGET_HEADING = 0.0;
@@ -95,7 +95,7 @@ public class TurretPIDTuner extends OpMode {
 
         // Center position
         if (gamepad1.dpad_up) {
-            TARGET_HEADING = 0.0;
+            TARGET_HEADING = 180.0;
         }
 
         // Right testing position
