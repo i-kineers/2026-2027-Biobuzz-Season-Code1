@@ -17,7 +17,7 @@ import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
 
 import static com.pedropathing.ivy.Scheduler.schedule;
-
+// will not be used
 
 @Autonomous(name = "PathTestAutoTurret", group = "Autonomous")
 public class REDAutoTurret extends OpMode {

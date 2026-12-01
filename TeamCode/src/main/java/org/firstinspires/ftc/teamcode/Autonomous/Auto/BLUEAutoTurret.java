@@ -23,6 +23,7 @@ import static com.pedropathing.ivy.Scheduler.schedule;
 public class BLUEAutoTurret extends OpMode {
 
     private Follower follower;
+    public boolean blueSide;
 
     private ShooterSubsystem shooter;
     private IntakeSubsystem intake;
@@ -70,7 +71,27 @@ public class BLUEAutoTurret extends OpMode {
         );
 
     }
+    // =========================
+    // INIT LOOP (before START)
+    // =========================
 
+    @Override
+    public void init_loop() {
+
+        // X (Square) = blue, B (Circle) = red
+        if (gamepad1.x) {
+            blueSide = true;
+        } else if (gamepad1.b) {
+            blueSide = false;
+        }
+
+        telemetry.addData("Alliance", blueSide ? "BLUE" : "RED");
+
+        telemetry.addLine("Gamepad 1: X = Blue, B = Red");
+
+        telemetry.update();
+
+    }
 
     // =========================
     // START

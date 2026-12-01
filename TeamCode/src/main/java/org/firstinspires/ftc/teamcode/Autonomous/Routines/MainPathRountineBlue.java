@@ -58,7 +58,7 @@ public class MainPathRountineBlue {
 
 
     // =========================
-    // AUTONOMOUS ROUTINE 2
+    // AUTONOMOUS ROUTINE 2 IF NEEDED FOR SYMBIOTIC OR ETC
     // =========================
 
     public Command autoRoutine2() {
