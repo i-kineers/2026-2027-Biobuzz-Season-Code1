@@ -1,11 +1,16 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.pedropathing.controllers.Controller;
+import com.pedropathing.ivy.Command;
 import com.pedropathing.math.Pose;
 import com.pedropathing.math.Vector2D;
 import com.pedropathing.utils.Angle;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import java.util.function.DoubleConsumer;
+import java.util.function.DoubleSupplier;
+import java.util.function.Supplier;
 
 public class AimingSubsystem {
 
@@ -32,7 +37,10 @@ public class AimingSubsystem {
     private boolean aimLocked = false;
 
     private static final double[] TAG_POSITIONS = {-6.5, -2.75, 2.75, 6.5};
-
+    private final ElapsedTime autoAimTimer = new ElapsedTime();
+    private final ElapsedTime lockHoldTimer = new ElapsedTime();
+    private static final long LOCK_HOLD_MS = 100; // must stay locked this long before finishing
+    private static final double TURRET_DONE_TOLERANCE_DEG = 1.5;
     public AimingSubsystem(VisionSubsystem visionSubsystem, Controller headingController, boolean isBlue) {
         this.visionSubsystem = visionSubsystem;
         this.headingController = headingController;
@@ -54,7 +62,9 @@ public class AimingSubsystem {
     }
 
     public void resetTracking() {
-        headingController.reset();
+        if (headingController != null) {
+            headingController.reset();
+        }
         visionCorrection = 0.0;
         aimLocked = false;
     }
@@ -273,7 +283,53 @@ public class AimingSubsystem {
         return Math.toDegrees(Angle.normalize(targetHeading));
     }
 
+    /**
+     * Reads the AprilTags (fused with odometry), points the turret at the goal,
+     * and finishes once the turret is on target or the timeout expires.
+     */
+    public Command autoOPMODETurretAim(long timeoutMs,
+                                       Supplier<Pose> poseSupplier,
+                                       TurretSubsystem turret) {
+        return Command.build()
 
+                .setStart(() -> {
+                    autoAimEnabled = true;
+                    resetTracking();
+                    turret.resetPID();
+                    autoAimTimer.reset();
+                    lockHoldTimer.reset();
+                })
+
+                .setExecute(() -> {
+                    // Refreshes combinedTargetHeading and robotHeading, which the turret reads
+                    update(poseSupplier.get());
+
+                    // No valid target (e.g. standing on the goal): hold still instead of feeding NaN to the turret
+                    if (!Double.isFinite(combinedTargetHeading)) {
+                        turret.stop();
+                        lockHoldTimer.reset();
+                        return;
+                    }
+
+                    turret.update(); // computes its own target from this class's headings
+
+                    if (Math.abs(turret.getError()) > TURRET_DONE_TOLERANCE_DEG) {
+                        lockHoldTimer.reset();
+                    }
+                })
+
+                .setDone(() ->
+                        (Double.isFinite(combinedTargetHeading)
+                                && Math.abs(turret.getError()) <= TURRET_DONE_TOLERANCE_DEG
+                                && lockHoldTimer.milliseconds() >= LOCK_HOLD_MS)
+                                || autoAimTimer.milliseconds() >= timeoutMs
+                )
+
+                .setEnd(endCondition -> {
+                    turret.stop();
+                    stop();
+                });
+    }
     private boolean isAudienceSide(Pose robot) {
         return robot.y() < 71;
     }
