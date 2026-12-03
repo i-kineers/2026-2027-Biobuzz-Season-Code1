@@ -17,9 +17,9 @@ public class IntakeSubsystem {
 
     // Keep tuned presets between loops; reset them when this subsystem is recreated.
 
-    private final double deflowererDown = 0;
-    private final double deflowererUp = 1;
-    private double lastDeflowererPosition;
+    private final double deflowererDown = 0.7;
+    private final double deflowererUp = 0.2;
+    private boolean teleOpInitialized;
 
     public enum IntakeState {IDLE, INTAKE,INTAKEFLOWER, OUTTAKE}
     public IntakeState currentIntakeState = IntakeState.IDLE;
@@ -33,48 +33,33 @@ public class IntakeSubsystem {
     }
 
     public void runIntake(Gamepad gamepad, double power) {
+        if (!teleOpInitialized) {
+            raiseDeflowerer();
+            teleOpInitialized = true;
+        }
 
         if (gamepad.left_trigger > 0.1) {
             currentIntakeState = IntakeState.INTAKE;
-
-        } else if (gamepad.aWasPressed()) {
-            currentIntakeState = IntakeState.INTAKEFLOWER;
-
+            setFrontIntake(power);
         } else if (gamepad.left_bumper) {
             currentIntakeState = IntakeState.OUTTAKE;
-
-         } else {
+            setFrontIntake(-power);
+        } else {
             currentIntakeState = IntakeState.IDLE;
-         }
+            setFrontIntake(0);
+        }
 
-        intakeFSM(power);
-    }
-
-    public void intakeFSM(double power) {
-        switch (currentIntakeState) {
-
-            case INTAKE:
-                setFrontIntake(-power);
-                break;
-            case INTAKEFLOWER:
-                toggleDeflowerer();
-                break;
-            case OUTTAKE:
-                setFrontIntake(power);
-                Deflowerer.setPosition(deflowererUp);
-                break;
-
-            case IDLE:
-                setFrontIntake(0);
-                Deflowerer.setPosition(deflowererUp);
-                break;
+        if (gamepad.aWasPressed()) {
+            toggleDeflowerer();
         }
     }
 
     public void toggleDeflowerer() {
-        lastDeflowererPosition = Deflowerer.getPosition();
-
-        Deflowerer.setPosition(lastDeflowererPosition == deflowererUp ? deflowererDown : deflowererUp);
+        if (Deflowerer.getPosition() == deflowererUp) {
+            lowerDeflowerer();
+        } else {
+            raiseDeflowerer();
+        }
     }
 
     public void lowerDeflowerer() {
@@ -92,7 +77,7 @@ public class IntakeSubsystem {
 
     public void addTelemetry(Telemetry telemetry) {
         telemetry.addData("Intake state", currentIntakeState);
-        telemetry.addLine("GP1 LT: intake | LB: outtake");
+        telemetry.addLine("GP1 LT: intake | LB: outtake | A: toggle deflowerer");
     }
 
     public void stop() {

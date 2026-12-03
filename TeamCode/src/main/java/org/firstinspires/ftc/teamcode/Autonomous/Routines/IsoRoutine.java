@@ -31,7 +31,7 @@ public class IsoRoutine {
                 intakeCommands.outtake(1.0, 3.0),
 
                 parallel(
-                        pathModifier.customFollow(iso.gardenIntake(), 0.5, 1.0, 0.8),
+                        pathModifier.customFollow(iso.gardenIntake(), 0.5, 1, 0.5),
                         sequential(
                                 pathModifier.waitUntilPercentage(0.5),
                                 intakeCommands.startIntake(1.0)

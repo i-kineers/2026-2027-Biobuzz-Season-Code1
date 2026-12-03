@@ -48,7 +48,7 @@ public class DriveSubsystem {
                 ? aiming.calculateTurnPower(robot, follower.velocity().omega)
                 : rxRamper.rampInput(-gamepad.right_stick_x);
 
-        DrivePowers powers = ManualDrive.fieldCentric(-forward, -lateral, turn, robot.heading() - driverHeadingOffset);
+        DrivePowers powers = ManualDrive.fieldCentric(forward, lateral, turn, robot.heading() - driverHeadingOffset);
 
         // Apply translation and the selected turn input without entering position hold.
         follower.manual(powers);
@@ -66,7 +66,7 @@ public class DriveSubsystem {
 
     /** Restores the configured reset pose and clears the aiming correction. */
     public void resetHeading() {
-        follower.setPose(new Pose(6.59, 133.88, Math.toRadians(270)));
+        follower.setPose(new Pose(137.7, 16.5, Math.toRadians(270)));
         aiming.resetTracking();
     }
 

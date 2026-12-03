@@ -18,8 +18,8 @@ public class AimingSubsystem {
     private double robotHeading = Double.NaN;
 
     // Goal coordinates use the same field frame as the localization pose.
-    private final Pose oppGoalPose = new Pose(58.14, 60.56);
-    private final Pose audienceGoalPose = new Pose(58.02, 81.77);
+    private final Pose oppGoalPose = new Pose(84.05, 60.56);
+    private final Pose audienceGoalPose = new Pose(84.05, 81.77);
     private final VisionSubsystem visionSubsystem;
     private final Controller headingController;
     private final boolean isBlue;
