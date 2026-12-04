@@ -38,7 +38,7 @@ public class IsoAuto extends OpMode {
         follower.update();
 
         routine = new IsoRoutine(follower, iso, intakeCommands);
-        autoCommand = routine.build();
+        autoCommand = routine.turretIso();
 
         telemetry.addLine("ISO Auto Initialized");
         telemetry.update();
