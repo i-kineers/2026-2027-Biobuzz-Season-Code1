@@ -5,7 +5,7 @@ import com.pedropathing.api.PoseFactory;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 
-public class flowerlessIso {
+public class FlowerlessIso {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(86.898, 133.1052, 90);
@@ -47,6 +47,10 @@ public class flowerlessIso {
 
     public Path park() {
         return Paths.curve(parkStart, parkControl1, park).linear(parkStart, park);
+    }
+
+    public Pose getStartPose() {
+        return start;
     }
 }
 

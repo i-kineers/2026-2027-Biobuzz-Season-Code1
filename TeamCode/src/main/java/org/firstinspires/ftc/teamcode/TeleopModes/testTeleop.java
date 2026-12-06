@@ -1,11 +1,19 @@
 package org.firstinspires.ftc.teamcode.TeleopModes;
 
+import com.bylazar.configurables.annotations.Configurable;
+import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.subsystems.Robot;
+import org.firstinspires.ftc.teamcode.utils.AutoPoseHandoff;
 
+@Configurable
 @TeleOp(name = "Test Teleop")
 public class testTeleop extends OpMode {
+
+    public static double DEFAULT_START_X = 133.63006482982172;
+    public static double DEFAULT_START_Y = 31.62155591572124;
+    public static double DEFAULT_START_HEADING_DEGREES = 180;
 
     private boolean isBlue = true;
     private Robot master;
@@ -26,7 +34,14 @@ public class testTeleop extends OpMode {
         // --- Telemetry Display ---
         telemetry.addLine("=== PRE-MATCH SELECTION ===");
         telemetry.addData("Selected Alliance", isBlue ? "BLUE" : "RED");
-        telemetry.addLine("Alliance is informational; starting pose is set at START.");
+        Pose autoPose = AutoPoseHandoff.peek();
+        if (autoPose != null) {
+            telemetry.addData("Starting pose (Auto)", "X %.1f in, Y %.1f in, heading %.1f deg",
+                    autoPose.x(), autoPose.y(), Math.toDegrees(autoPose.heading()));
+        } else {
+            telemetry.addData("Starting pose (Default)", "X %.1f in, Y %.1f in, heading %.1f deg",
+                    DEFAULT_START_X, DEFAULT_START_Y, DEFAULT_START_HEADING_DEGREES);
+        }
         telemetry.addLine("Press (Y) on Gamepad 1 to Toggle");
         telemetry.addLine("----------------------------------");
         telemetry.addLine("Press START when ready.");
@@ -37,7 +52,14 @@ public class testTeleop extends OpMode {
 
     @Override
     public void start() {
-        master = new Robot(hardwareMap, isBlue, 133.63006482982172, 31.62155591572124, 180);
+        Pose autoPose = AutoPoseHandoff.consume();
+        if (autoPose != null) {
+            master = new Robot(hardwareMap, isBlue, autoPose.x(), autoPose.y(),
+                    Math.toDegrees(autoPose.heading()));
+        } else {
+            master = new Robot(hardwareMap, isBlue,
+                    DEFAULT_START_X, DEFAULT_START_Y, DEFAULT_START_HEADING_DEGREES);
+        }
     }
 
     @Override

@@ -1,9 +1,11 @@
 package org.firstinspires.ftc.teamcode.TeleopModes;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.subsystems.Robot;
 
+@Disabled
 @TeleOp(name = "Left Teleop")
 public class LeftTeleop extends OpMode {
 

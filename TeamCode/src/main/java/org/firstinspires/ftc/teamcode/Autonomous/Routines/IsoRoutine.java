@@ -3,10 +3,12 @@ package org.firstinspires.ftc.teamcode.Autonomous.Routines;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 
+import org.firstinspires.ftc.teamcode.Autonomous.Paths.FlowerlessIso;
 import org.firstinspires.ftc.teamcode.Autonomous.Paths.Iso;
 import org.firstinspires.ftc.teamcode.Autonomous.Paths.PoorIso;
-import org.firstinspires.ftc.teamcode.utils.pathMod;
 import org.firstinspires.ftc.teamcode.Commands.IntakeCommands;
+import org.firstinspires.ftc.teamcode.Commands.ShootingCommands;
+import org.firstinspires.ftc.teamcode.utils.pathMod;
 
 import static com.pedropathing.ivy.groups.Groups.parallel;
 import static com.pedropathing.ivy.groups.Groups.sequential;
@@ -14,22 +16,26 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
 public class IsoRoutine {
 
+    private static final double MAX_SPIN_UP_SECONDS = 1.5;
+    private static final double POOR_ISO_MIN_SPIN_UP_SECONDS = 2.0;
+    private static final double POOR_ISO_MAX_SPIN_UP_SECONDS = 3.5;
+    private static final double POOR_ISO_TOTAL_SHOT_SECONDS = 5.0;
+
     private final Follower follower;
-    private final Iso iso;
     private final pathMod pathModifier;
     private final IntakeCommands intakeCommands;
+    private final ShootingCommands shootingCommands;
 
-    public IsoRoutine(Follower follower, Iso iso, IntakeCommands intakeCommands) {
+    public IsoRoutine(Follower follower, IntakeCommands intakeCommands, ShootingCommands shootingCommands) {
         this.follower = follower;
-        this.iso = iso;
         this.pathModifier = new pathMod(follower);
         this.intakeCommands = intakeCommands;
+        this.shootingCommands = shootingCommands;
     }
 
-    // THIS ISNT A COMPLETE AUTO THIS ONLY SCRATCHES THE SURFACE OF WHAT IT COULD LOOK LIKE AND DOENST USE SHOOTING YET!
-    public Command turretIso() {
+    public Command turretIso(Iso iso) {
         return sequential(
-                intakeCommands.outtake(1.0, 3.0),
+                shootingCommands.shootWhenReady(3.0, MAX_SPIN_UP_SECONDS),
 
                 parallel(
                         pathModifier.customFollow(iso.gardenIntake(), 0.5, 1, 0.5),
@@ -47,7 +53,7 @@ public class IsoRoutine {
                         )
                 ),
 
-                intakeCommands.outtake(1.0, 3.0),
+                shootingCommands.shootWhenReady(3.0, MAX_SPIN_UP_SECONDS),
 
                 intakeCommands.lowerFlower(),
 
@@ -63,8 +69,7 @@ public class IsoRoutine {
                         follow(follower, iso.audienceFlowerToNearFlower()),
                         sequential(
                                 pathModifier.waitUntilPercentage(0.2),
-                                intakeCommands.raiseFlower(),
-                                intakeCommands.outtake(1, 2)
+                                shootingCommands.shootWhenReady(2.0, MAX_SPIN_UP_SECONDS)
                         )
                 ),
 
@@ -82,8 +87,7 @@ public class IsoRoutine {
                         follow(follower, iso.nearFlowerToShoot()),
                         sequential(
                                 pathModifier.waitUntilPercentage(0.2),
-                                intakeCommands.raiseFlower(),
-                                intakeCommands.outtake(1, 3)
+                                shootingCommands.shootWhenReady(3.0, MAX_SPIN_UP_SECONDS)
                         )
                 ),
 
@@ -91,10 +95,9 @@ public class IsoRoutine {
         );
     }
 
-    public Command poorIso() {
-        PoorIso paths = new PoorIso();
+    public Command flowerlessIso(FlowerlessIso paths) {
         return sequential(
-                intakeCommands.outtake(1.0, 3.0),
+                shootingCommands.shootWhenReady(3.0, MAX_SPIN_UP_SECONDS),
 
                 parallel(
                         pathModifier.customFollow(paths.gardenIntake(), 0.5, 1.0, 0.5),
@@ -104,19 +107,18 @@ public class IsoRoutine {
                         )
                 ),
                 parallel(
-                        follow(follower, paths.audienceShotOne()),
+                        follow(follower, paths.checkpoint()),
                         sequential(
                                 pathModifier.waitUntilPercentage(0.2),
                                 intakeCommands.stopIntake()
                         )
                 ),
-                intakeCommands.outtake(1.0, 3.0),
+                follow(follower, paths.audienceShotOne()),
+                shootingCommands.shootWhenReady(3.0, MAX_SPIN_UP_SECONDS),
 
                 parallel(
-                        pathModifier.customFollow(paths.audienceFlower(), 0.3),
+                        follow(follower, paths.alliancePollen()),
                         sequential(
-                                pathModifier.waitUntilPercentage(0.4),
-                                intakeCommands.lowerFlower(),
                                 pathModifier.waitUntilPercentage(0.7),
                                 intakeCommands.startIntake(1.0)
                         )
@@ -124,31 +126,38 @@ public class IsoRoutine {
                 parallel(
                         follow(follower, paths.audienceShotTwo()),
                         sequential(
-                                pathModifier.waitUntilPercentage(0.4),
-                                intakeCommands.raiseFlower(),
+                                pathModifier.waitUntilPercentage(0.2),
                                 intakeCommands.stopIntake()
                         )
                 ),
-                intakeCommands.outtake(1.0, 2.0),
+                shootingCommands.shootWhenReady(2.0, MAX_SPIN_UP_SECONDS),
 
-                follow(follower, paths.shotToNearFlower()),
-                intakeCommands.lowerFlower(),
+                follow(follower, paths.park())
+        );
+    }
+
+    public Command poorIso(PoorIso paths) {
+        return sequential(
+                shootingCommands.shootWhenReady(POOR_ISO_TOTAL_SHOT_SECONDS,
+                        POOR_ISO_MIN_SPIN_UP_SECONDS, POOR_ISO_MAX_SPIN_UP_SECONDS),
+
                 parallel(
-                        pathModifier.customFollow(paths.intakeNearFlower(), 0.3),
+                        pathModifier.customFollow(paths.gardenIntake(), 0.5, 0.5, 0.3),
                         sequential(
-                                pathModifier.waitUntilPercentage(0.7),
+                                pathModifier.waitUntilPercentage(0.5),
                                 intakeCommands.startIntake(1.0)
                         )
                 ),
                 parallel(
-                        follow(follower, paths.finalShot()),
+                        follow(follower, paths.nearAudienceShot()),
                         sequential(
-                                pathModifier.waitUntilPercentage(0.2),
-                                intakeCommands.raiseFlower(),
+                                pathModifier.waitUntilPercentage(0.3),
                                 intakeCommands.stopIntake()
                         )
                 ),
-                intakeCommands.outtake(1.0, 3.0),
+                follow(follower, paths.audienceShot()),
+                shootingCommands.shootWhenReady(POOR_ISO_TOTAL_SHOT_SECONDS,
+                        POOR_ISO_MIN_SPIN_UP_SECONDS, POOR_ISO_MAX_SPIN_UP_SECONDS),
 
                 follow(follower, paths.park())
         );

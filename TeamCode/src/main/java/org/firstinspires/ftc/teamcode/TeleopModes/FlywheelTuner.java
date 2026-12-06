@@ -68,6 +68,7 @@ public class FlywheelTuner extends LinearOpMode {
                 tunerTelemetry.addData("Shooting speed TPS", "%.0f", shooter.SHOOTING_TARGET_TPS);
                 tunerTelemetry.addData("Target TPS", "%.0f", shooter.getTargetTPS());
                 tunerTelemetry.addData("Actual TPS", "%.0f", shooter.getVelocity());
+                shooter.addRecoveryTelemetry(tunerTelemetry);
                 tunerTelemetry.addLine("One PID set for both speeds. Record P/I/D and copy them into ShooterSubsystem.");
                 panels.update(telemetry);
                 idle();

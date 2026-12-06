@@ -10,42 +10,53 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import org.firstinspires.ftc.teamcode.Autonomous.Paths.Iso;
 import org.firstinspires.ftc.teamcode.Autonomous.Routines.IsoRoutine;
 import org.firstinspires.ftc.teamcode.Commands.IntakeCommands;
+import org.firstinspires.ftc.teamcode.Commands.ShootingCommands;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
+import org.firstinspires.ftc.teamcode.utils.AutoPoseHandoff;
 
 @Autonomous(name = "ISO Auto", group = "Autonomous")
 public class IsoAuto extends OpMode {
 
     private Follower follower;
-    private Iso iso;
     private IntakeSubsystem intakeSubsystem;
-    private IntakeCommands intakeCommands;
-    private IsoRoutine routine;
+    private ShooterSubsystem shooterSubsystem;
     private Command autoCommand;
+    private boolean started;
 
     @Override
     public void init() {
 
+        started = false;
         Scheduler.reset();
 
         follower = Constants.create(hardwareMap);
 
-        iso = new Iso();
         intakeSubsystem = new IntakeSubsystem(hardwareMap);
-        intakeCommands = new IntakeCommands(intakeSubsystem);
+        intakeSubsystem.raiseDeflowerer();
+        shooterSubsystem = new ShooterSubsystem(hardwareMap);
+        IntakeCommands intakeCommands = new IntakeCommands(intakeSubsystem);
+        ShootingCommands shootingCommands = new ShootingCommands(shooterSubsystem, intakeSubsystem);
 
-        follower.setPose(iso.getStartPose());
+        IsoRoutine routine = new IsoRoutine(follower, intakeCommands, shootingCommands);
+        autoCommand = configureRoutine(follower, routine);
         follower.update();
-
-        routine = new IsoRoutine(follower, iso, intakeCommands);
-        autoCommand = routine.turretIso();
 
         telemetry.addLine("ISO Auto Initialized");
         telemetry.update();
     }
 
+    protected Command configureRoutine(Follower follower, IsoRoutine routine) {
+        Iso paths = new Iso();
+        follower.setPose(paths.getStartPose());
+        return routine.turretIso(paths);
+    }
+
     @Override
     public void start() {
+        AutoPoseHandoff.clear();
+        started = true;
         Scheduler.schedule(autoCommand);
     }
 
@@ -72,8 +83,22 @@ public class IsoAuto extends OpMode {
 
     @Override
     public void stop() {
-        Scheduler.reset();
-        follower.stop();
-        follower.update();
+        try {
+            Scheduler.reset();
+            if (shooterSubsystem != null) {
+                shooterSubsystem.stop();
+            }
+            if (intakeSubsystem != null) {
+                intakeSubsystem.stop();
+            }
+            if (follower != null) {
+                follower.stop();
+                follower.update();
+            }
+        } finally {
+            if (started && follower != null) {
+                AutoPoseHandoff.save(follower.pose());
+            }
+        }
     }
 }

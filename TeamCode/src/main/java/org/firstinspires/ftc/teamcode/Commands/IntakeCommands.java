@@ -51,7 +51,7 @@ public class IntakeCommands {
         return Command.build()
                 .setStart(() -> {
                     intakeSubsystem.currentIntakeState = IntakeSubsystem.IntakeState.INTAKE;
-                    intakeSubsystem.setFrontIntake(-power);
+                    intakeSubsystem.setFrontIntake(power);
                 })
                 .setDone(() -> true)
                 .requiring(intakeSubsystem);

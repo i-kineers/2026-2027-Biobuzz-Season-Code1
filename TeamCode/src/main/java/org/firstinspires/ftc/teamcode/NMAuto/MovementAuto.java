@@ -9,6 +9,7 @@ import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.utils.AutoPoseHandoff;
 
 import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.ivy.Scheduler.schedule;
@@ -18,6 +19,7 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 public class MovementAuto extends OpMode {
     private Follower follower; // you added this before
     private final PoseFactory poseFactory = PoseFactory.degrees(); // add this
+    private boolean started;
     private final Pose startPOSE = poseFactory.of(9.007712570779052, 82.68725060709151, 270);
     private final Pose point1Control1 = poseFactory.of(32.92, 97.21, 180);
     private final Pose park = poseFactory.of(13.24, 92.26, 270);
@@ -44,6 +46,7 @@ public class MovementAuto extends OpMode {
     }
     @Override
     public void init() {
+        started = false;
         Scheduler.reset();
         follower = Constants.create(hardwareMap);
         follower.setPose(startPOSE);
@@ -67,6 +70,12 @@ public class MovementAuto extends OpMode {
     }
 
     @Override
+    public void start() {
+        AutoPoseHandoff.clear();
+        started = true;
+    }
+
+    @Override
     public void loop() {
         follower.update();
         Scheduler.execute();
@@ -77,5 +86,20 @@ public class MovementAuto extends OpMode {
         telemetry.addData("Follower Mode", follower.mode());
         telemetry.addData("Selected Auto", selectedAuto);
         telemetry.update();
+    }
+
+    @Override
+    public void stop() {
+        try {
+            Scheduler.reset();
+            if (follower != null) {
+                follower.stop();
+                follower.update();
+            }
+        } finally {
+            if (started && follower != null) {
+                AutoPoseHandoff.save(follower.pose());
+            }
+        }
     }
 }
