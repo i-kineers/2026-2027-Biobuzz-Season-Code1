@@ -17,6 +17,10 @@ public class IntakeSubsystem {
 
     // Keep tuned presets between loops; reset them when this subsystem is recreated.
 
+    private final double deflowererDown = 0.7;
+    private final double deflowererUp = 0.2;
+    private boolean teleOpInitialized;
+
     public enum IntakeState {IDLE, INTAKE,INTAKEFLOWER, OUTTAKE}
     public IntakeState currentIntakeState = IntakeState.IDLE;
     private final ElapsedTime autoIntakeTimer = new ElapsedTime();
@@ -29,100 +33,56 @@ public class IntakeSubsystem {
     }
 
     public void runIntake(Gamepad gamepad, double power) {
+        if (!teleOpInitialized) {
+            raiseDeflowerer();
+            teleOpInitialized = true;
+        }
 
         if (gamepad.left_trigger > 0.1) {
             currentIntakeState = IntakeState.INTAKE;
-
-        } else if (gamepad.right_trigger > 0.1) {
-            currentIntakeState = IntakeState.INTAKEFLOWER;
-
+            setFrontIntake(power);
         } else if (gamepad.left_bumper) {
             currentIntakeState = IntakeState.OUTTAKE;
-
-         } else {
+            setFrontIntake(-power);
+        } else {
             currentIntakeState = IntakeState.IDLE;
-         }
+            setFrontIntake(0);
+        }
 
-        intakeFSM(power);
+        if (gamepad.aWasPressed()) {
+            toggleDeflowerer();
+        }
     }
 
-    public void intakeFSM(double power) {
-        switch (currentIntakeState) {
-
-            case INTAKE:
-                setFrontIntake(-power);
-                Deflowerer.setPosition(0);
-                break;
-            case INTAKEFLOWER:
-                setFrontIntake(-power);
-                Deflowerer.setPosition(1);
-                break;
-            case OUTTAKE:
-                setFrontIntake(power);
-                Deflowerer.setPosition(0);
-                break;
-
-            case IDLE:
-                setFrontIntake(0);
-                Deflowerer.setPosition(0);
-                break;
+    public void toggleDeflowerer() {
+        if (Deflowerer.getPosition() == deflowererUp) {
+            lowerDeflowerer();
+        } else {
+            raiseDeflowerer();
         }
+    }
+
+    public void lowerDeflowerer() {
+        Deflowerer.setPosition(deflowererDown);
+    }
+
+    public void raiseDeflowerer() {
+        Deflowerer.setPosition(deflowererUp);
     }
 
     public void setFrontIntake(double power) {
         frontIntake.setPower(power);
     }
 
-    public Command autoOPMODEintake(long durationMs){
-        return Command.build()
-
-                .setStart(() -> {
-                    currentIntakeState = IntakeState.INTAKE;
-                    autoIntakeTimer.reset();
-                })
-
-                .setExecute(() -> {
-                    intakeFSM(1);
-                })
-
-                .setDone(() ->
-                        autoIntakeTimer.milliseconds() >= durationMs
-                )
-
-                .setEnd(endCondition -> {
-                    stop();
-                });
-    }
-//    This is next method is based on when we need to intake for flower during auto
-    public Command autoOPMODEintakeFLOWER(long durationMs){
-        return Command.build()
-
-                .setStart(() -> {
-                    currentIntakeState = IntakeState.INTAKEFLOWER;
-                    autoIntakeTimer.reset();
-                })
-
-                .setExecute(() -> {
-                    intakeFSM(1);
-                })
-
-                .setDone(() ->
-                        autoIntakeTimer.milliseconds() >= durationMs
-                )
-
-                .setEnd(endCondition -> {
-                    stop();
-                });
-    }
 
     public void addTelemetry(Telemetry telemetry) {
         telemetry.addData("Intake state", currentIntakeState);
-        telemetry.addLine("GP1 LT: intake | LB: outtake");
+        telemetry.addLine("GP1 LT: intake | LB: outtake | A: toggle deflowerer");
     }
 
     public void stop() {
         currentIntakeState = IntakeState.IDLE;
         setFrontIntake(0);
-        Deflowerer.setPosition(0);
+        raiseDeflowerer();
     }
 }

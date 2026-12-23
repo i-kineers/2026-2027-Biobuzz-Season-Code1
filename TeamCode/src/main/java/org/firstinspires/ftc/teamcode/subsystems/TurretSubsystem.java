@@ -38,7 +38,7 @@ public class TurretSubsystem {
     private double targetHeading = 0.0;
     private double power = 0.0;
 
-    private final double MAX_POWER = 0.3;
+    private final double MAX_POWER = 1;
     private final double TOLERANCE = 1.0;
 
     private final ElapsedTime timer = new ElapsedTime();
@@ -49,6 +49,8 @@ public class TurretSubsystem {
 
         turret = hardwareMap.get(CRServo.class, "turret");
         encoder = hardwareMap.get(AnalogInput.class, "encoder");
+
+        turret.setDirection(CRServo.Direction.REVERSE);
 
         previousAngle = (encoder.getVoltage() / MAX_VOLTAGE_OUTPUT) * 360.0;
     }
