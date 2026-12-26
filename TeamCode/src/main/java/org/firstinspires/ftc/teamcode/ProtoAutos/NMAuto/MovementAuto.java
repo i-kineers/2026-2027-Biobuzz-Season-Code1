@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.NMAuto;
+package org.firstinspires.ftc.teamcode.ProtoAutos.NMAuto;
 
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
