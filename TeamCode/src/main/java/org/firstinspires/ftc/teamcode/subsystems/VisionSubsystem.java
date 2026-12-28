@@ -4,6 +4,7 @@ import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import java.util.List;
 
@@ -12,6 +13,20 @@ public class VisionSubsystem {
     private final Limelight3A limelight;
     private LLResult result;
     List<LLResultTypes.FiducialResult> tags;
+    public enum TipState { SEARCHING, LOCKED, TIPPED }
+
+    // Tune these on the field
+    private static final double LOCK_MS = 250;  // tags must be seen this long to lock
+    private static final double LOST_MS = 150;  // tags must be gone this long to count as a tip
+    private static final double LOCK_TX = 50;   // degrees from center needed to lock
+    private static final double EDGE_TX = 60;   // beyond this, it probably left the frame
+
+    private final ElapsedTime tipTimer = new ElapsedTime();
+    private TipState tipState = TipState.SEARCHING;
+    private boolean cameraOk = false;
+    private boolean shotPending = false;
+    private double lastTx = 0;
+    private int tipCount = 0;
 
     public VisionSubsystem(HardwareMap hardwareMap) {
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
@@ -24,15 +39,10 @@ public class VisionSubsystem {
     public void update() {
         result = limelight.getLatestResult();
 
-        if (result == null
-                || !result.isValid()
-                || result.getStaleness() > 100) {
+        cameraOk = result != null && result.getStaleness() <= 100;
 
-            tags = null;
-            return;
-        }
 
-        tags = result.getFiducialResults();
+        tags = (cameraOk && result.isValid()) ? result.getFiducialResults() : null;
     }
 
     // Audience side is the left side if you are on the blue alliance
@@ -68,6 +78,80 @@ public class VisionSubsystem {
         }
 
         return angles;
+    }
+    /**
+     * Detects when the hive tips. Call every loop, after update().
+     *
+     * 1. Averages the TX angles of the tags visible on our side.
+     * 2. Updates the state:
+     *
+     *    SEARCHING: not shooting. Locks once the tags stay within
+     *               LOCK_TX of center for LOCK_MS.
+     *    LOCKED:    shooting allowed (if the camera is OK).
+     *               - Tags visible: save their angle, restart timer.
+     *               - Camera problem: not a tip, restart timer.
+     *               - Lost past EDGE_TX: we turned away, go to SEARCHING.
+     *               - Lost near center for LOST_MS: TIPPED, tipCount++.
+     *    TIPPED:    not shooting. Re-locks the same way as SEARCHING.
+     */
+    public void updateTipDetection(boolean isBlue, boolean isAudienceSide) {
+        double sum = 0;
+        int count = 0;
+        for (double angle : getTagAngles(isAudienceSide, isBlue)) {
+            if (Double.isFinite(angle)) {
+                sum += angle;
+                count++;
+            }
+        }
+        boolean visible = count > 0;
+        double tx = visible ? sum / count : 0;
+
+        switch (tipState) {
+            case SEARCHING:
+            case TIPPED:
+                if (!visible || Math.abs(tx) > LOCK_TX) {
+                    tipTimer.reset();
+                } else if (tipTimer.milliseconds() >= LOCK_MS) {
+                    tipState = TipState.LOCKED;
+                    lastTx = tx;
+                    tipTimer.reset();
+                }
+                break;
+
+            case LOCKED:
+                if (visible) {
+                    lastTx = tx;
+                    tipTimer.reset();
+                } else if (!cameraOk) {
+                    tipTimer.reset();
+                } else if (Math.abs(lastTx) > EDGE_TX) {
+                    tipState = TipState.SEARCHING;
+                    tipTimer.reset();
+                } else if (tipTimer.milliseconds() >= LOST_MS) {
+                    tipState = TipState.TIPPED;
+                    tipCount++;
+                    tipTimer.reset();
+                }
+                break;
+        }
+    }
+    public boolean canShoot() {
+        return tipState == TipState.LOCKED && cameraOk;
+    }
+
+    public boolean hasTipped() {
+        return tipState == TipState.TIPPED;
+    }
+    public void resetTipDetection() {
+        tipState = TipState.SEARCHING;
+        tipTimer.reset();
+    }
+    public TipState getTipState() {
+        return tipState;
+    }
+
+    public int getTipCount() {
+        return tipCount;
     }
 
     public void addTelemetry(Telemetry telemetry, boolean isAudienceSide, boolean isBlue) {
