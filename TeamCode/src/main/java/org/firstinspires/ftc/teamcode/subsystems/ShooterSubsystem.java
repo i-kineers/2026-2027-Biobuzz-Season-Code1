@@ -57,7 +57,7 @@ public class ShooterSubsystem {
         batteryVoltage = hardwareMap.voltageSensor.iterator().next();
 
         flywheel.setPower(0.0);
-        flywheel.setDirection(DcMotorSimple.Direction.FORWARD);
+        flywheel.setDirection(DcMotorSimple.Direction.REVERSE);
         flywheel.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         // Read encoder velocity while this class controls motor power itself.
         flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
