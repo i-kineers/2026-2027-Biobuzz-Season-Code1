@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.hardware.*;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.Commands.ShootingCommands;
 
 /** Single-motor flywheel control. Call update(gamepad) once per TeleOp loop. */
 public class ShooterSubsystem {
@@ -14,17 +15,19 @@ public class ShooterSubsystem {
     public double kI = 0.00001;
     public double kD = 0.000001;
 
-    public double kF_LOW = 0.000437;
-    public double kF_HIGH = 0.000422;
+    public double kF_LOW = 0.000467;
+    public double kF_HIGH = 0.000392;
     public double LOW_TARGET_TPS = 760;
     public double HIGH_TARGET_TPS = 1460;
 
     // Operating speeds, independent of the feedforward calibration points above.
     // Idle is a separately tunable preset; changing the shooting target leaves it unchanged.
-    public static double SHOOTING_TARGET_TPS = 1450;
+    public static double SHOOTING_TARGET_TPS = 1700;
     public double IDLE_TARGET_TPS = SHOOTING_TARGET_TPS * 0.8;
 
-    public double DANGER_THRESHOLD = 0.93;
+    private static final double RECOVERY_START_RATIO = 0.95;
+    private static final double READY_SPEED_RATIO = 0.98;
+    public double DANGER_THRESHOLD = RECOVERY_START_RATIO;
     // Maximum power change per update(), matching last year's units.
     // 1.0 permits an immediate change across the full power range.
     public double RECOVERY_SLEW = 1.0;
@@ -46,7 +49,6 @@ public class ShooterSubsystem {
 
     public enum ShooterState {OFF, SHOOTING, INTAKING}
     public ShooterState shooterState = ShooterState.INTAKING;
-    public final ElapsedTime autoShootTimer = new ElapsedTime();
     public ShooterSubsystem(HardwareMap hardwareMap) {
         gate = hardwareMap.get(Servo.class, "gate");
         gate.setPosition(0.0);
@@ -86,7 +88,7 @@ public class ShooterSubsystem {
                 stop();
                 break;
             case INTAKING:
-                gate.setPosition(0.4);
+                gate.setPosition(0);
                 setTargetTPS(IDLE_TARGET_TPS);
                 break;
             case SHOOTING:
@@ -95,26 +97,20 @@ public class ShooterSubsystem {
                 break;
         }
     }
-    public Command autoOPMODEShoot(long durationMs){
-        return Command.build()
+    public Command autoOPMODEShoot(long durationMs, IntakeSubsystem intakeSubsystem) {
+        ShootingCommands shootingCommands = new ShootingCommands(this, intakeSubsystem);
+        return durationMs > 0 ? shootingCommands.shoot(durationMs / 1000.0)
+                : shootingCommands.stopShooter();
+    }
 
-                .setStart(() -> {
-                    shooterState = ShooterState.SHOOTING;
-                    handleShotLogic();
-                    autoShootTimer.reset();
-                })
+    public void prepareShot() {
+        shooterState = ShooterState.INTAKING;
+        gate.setPosition(0);
+        setTargetTPS(SHOOTING_TARGET_TPS);
+    }
 
-                .setExecute(() -> {
-                    update();
-                })
-
-                .setDone(() ->
-                        autoShootTimer.milliseconds() >= durationMs
-                )
-
-                .setEnd(endCondition -> {
-                    stop();
-                });
+    public boolean isAtTargetSpeed() {
+        return targetTPS > 0.0 && getVelocity() >= targetTPS * READY_SPEED_RATIO;
     }
 
     /** Selects idle/shooting/off, applies the gate state, and updates motor power. */
@@ -183,11 +179,12 @@ public class ShooterSubsystem {
 
     private void monitorRecovery(double currentTPS) {
         double ratio = currentTPS / targetTPS;
-        if (!isRecovering && ratio < DANGER_THRESHOLD) {
+        // Measure recovery even when full-power recovery is disabled for PID tuning.
+        if (!isRecovering && ratio < RECOVERY_START_RATIO) {
             isRecovering = true;
             recoveryTimer.reset();
         }
-        if (isRecovering && ratio >= 0.98) {
+        if (isRecovering && ratio >= READY_SPEED_RATIO) {
             isRecovering = false;
             lastRecoveryTime = recoveryTimer.milliseconds();
         }
@@ -227,14 +224,20 @@ public class ShooterSubsystem {
         telemetry.addData("Shooter target (TPS)", getTargetTPS());
         telemetry.addData("Shooter actual (TPS)", getVelocity());
         telemetry.addData("Shooter power", "%.2f", getPower());
+        addRecoveryTelemetry(telemetry);
         telemetry.addLine("GP1 RT: shoot | Start/Options: toggle shooter off/on");
+    }
+
+    public void addRecoveryTelemetry(Telemetry telemetry) {
+        telemetry.addData("Last shooter recovery (ms)",
+                lastRecoveryTime > 0.0 ? Math.round(lastRecoveryTime) : "Pending");
     }
 
     public void stop() {
         shooterState = ShooterState.OFF;
         targetTPS = 0.0;
         lastPower = 0.0;
-        gate.setPosition(0.6);
+        gate.setPosition(0);
         flywheel.setPower(0.0);
         resetController();
     }
@@ -244,7 +247,6 @@ public class ShooterSubsystem {
         hasLastError = false;
         wasBangBang = false;
         isRecovering = false;
-        lastRecoveryTime = 0.0;
         pidTimer.reset();
         recoveryTimer.reset();
     }
