@@ -8,16 +8,12 @@ import com.pedropathing.utils.Angle;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import com.qualcomm.robotcore.util.ElapsedTime;
-import java.util.function.DoubleConsumer;
-import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 
 public class AimingSubsystem {
 
     // Localization heading follows the intake. The shooter faces the rear.
     private static final double SHOOTER_OFFSET = Math.toRadians(180.0);
-    private static final double VISION_WEIGHT = 0.7;
-    private static final double VISION_SMOOTHING = 0.2;
     private static final double AIM_STOP_THRESHOLD = Math.toRadians(1.5);
     private static final double AIM_RESTART_THRESHOLD = Math.toRadians(2.5);
     private double robotHeading = Double.NaN;
@@ -25,24 +21,20 @@ public class AimingSubsystem {
     // Goal coordinates use the same field frame as the localization pose.
     private final Pose oppGoalPose = new Pose(84.05, 81.77);
     private final Pose audienceGoalPose = new Pose(84.05, 56.8);
-    private final VisionSubsystem visionSubsystem;
     private final Controller headingController;
     private final boolean isBlue;
 
     private boolean autoAimEnabled = false;
-    private double cameraTargetHeading = Double.NaN;
-    private double visionCorrection = 0.0;
-    private double combinedTargetHeading = Double.NaN;
+    private double targetHeading = Double.NaN;
     private Boolean previousAudienceSide = null;
     private boolean aimLocked = false;
 
-    private static final double[] TAG_POSITIONS = {-6.5, -2.75, 2.75, 6.5};
     private final ElapsedTime autoAimTimer = new ElapsedTime();
     private final ElapsedTime lockHoldTimer = new ElapsedTime();
     private static final long LOCK_HOLD_MS = 100; // must stay locked this long before finishing
     private static final double TURRET_DONE_TOLERANCE_DEG = 1.5;
-    public AimingSubsystem(VisionSubsystem visionSubsystem, Controller headingController, boolean isBlue) {
-        this.visionSubsystem = visionSubsystem;
+    // Keep the existing DriveSubsystem constructor call compatible.
+    public AimingSubsystem(VisionSubsystem ignoredVision, Controller headingController, boolean isBlue) {
         this.headingController = headingController;
         this.isBlue = isBlue;
     }
@@ -65,7 +57,6 @@ public class AimingSubsystem {
         if (headingController != null) {
             headingController.reset();
         }
-        visionCorrection = 0.0;
         aimLocked = false;
     }
 
@@ -78,20 +69,17 @@ public class AimingSubsystem {
         }
         previousAudienceSide = currentAudienceSide;
 
-        visionSubsystem.update();
-        cameraTargetHeading = calculateMidpointAngle(robot, currentAudienceSide);
-
         Pose goal = getSelectedGoalPose(robot);
 
         double dx = goal.x() - robot.x();
         double dy = goal.y() - robot.y();
 
         if (Math.hypot(dx, dy) < 1e-6) {
-            combinedTargetHeading = Double.NaN;
+            targetHeading = Double.NaN;
             return;
         }
 
-        combinedTargetHeading = combineTargetHeadings(getOdometryTargetHeading(robot, goal));
+        targetHeading = getOdometryTargetHeading(robot, goal);
     }
 
     /** Returns turn power for aiming; the caller must apply it as the drive turn input. */
@@ -105,7 +93,6 @@ public class AimingSubsystem {
             return 0.0;
         }
 
-        double targetHeading = combinedTargetHeading;
 
         double currentHeading = robot.heading();
         double error = Angle.normalizeSigned(targetHeading - currentHeading);
@@ -144,147 +131,8 @@ public class AimingSubsystem {
         return Angle.normalize(bearing + SHOOTER_OFFSET);
     }
 
-    private double combineTargetHeadings(double odometryHeading) {
-        if (Double.isFinite(cameraTargetHeading)) {
-
-            // Convert Limelight heading to radians
-            double visionHeading = Math.toRadians(
-                    cameraTargetHeading
-            );
-
-            // Calculate difference between the two systems
-            double correction = Angle.normalizeSigned(
-                    visionHeading - odometryHeading
-            );
-
-            // Smooth the vision correction
-            visionCorrection = Angle.normalizeSigned(visionCorrection + VISION_SMOOTHING * Angle.normalizeSigned(correction - visionCorrection));
-
-        } else {
-
-            // Gradually return to odometry-only aiming
-            visionCorrection *= 0.95;
-        }
-
-        // Combine odometry and vision
-        return Angle.normalize(odometryHeading + VISION_WEIGHT * visionCorrection);
-    }
-
-
-    private double calculateMidpointAngle(Pose robot, boolean isAudienceSide) {
-
-        double robotHeading = robot.heading();
-        double shooterHeading = robotHeading + SHOOTER_OFFSET;
-
-        double[] angles = visionSubsystem.getTagAngles(isAudienceSide, isBlue);
-
-        if (angles == null || angles.length != TAG_POSITIONS.length) {
-            return Double.NaN;
-        }
-
-        double[] cotangents = new double[angles.length];
-
-        double sumPosition = 0.0;
-        double sumCotangent = 0.0;
-
-        int validTags = 0;
-        double viewingSide = 0.0;
-
-        // Step 1: Convert angles and calculate sums
-        for (int i = 0; i < angles.length; i++) {
-
-            cotangents[i] = Double.NaN;
-
-            if (!Double.isFinite(angles[i])) {
-                continue;
-            }
-
-            double theta = shooterHeading - Math.toRadians(angles[i]);
-
-            double sin = Math.sin(theta);
-
-            // Reject unstable angles
-            if (Math.abs(sin) < 1e-6) {
-                continue;
-            }
-
-            // Determine which side of the hive we are viewing
-            if (viewingSide == 0.0) {
-                viewingSide = Math.signum(sin);
-            } else if (viewingSide != Math.signum(sin)) {
-                return Double.NaN;
-            }
-
-            // Calculate cotangent
-            double cotangent = Math.cos(theta) / sin;
-
-            cotangents[i] = cotangent;
-
-            sumPosition += TAG_POSITIONS[i];
-            sumCotangent += cotangent;
-
-            validTags++;
-        }
-
-        // At least two AprilTags are required
-        if (validTags < 2) {
-            return Double.NaN;
-        }
-
-        // Step 2: Calculate averages
-        double meanPosition = sumPosition / validTags;
-        double meanCotangent = sumCotangent / validTags;
-
-        double numerator = 0.0;
-        double denominator = 0.0;
-
-        // Step 3: Calculate regression slope
-        for (int i = 0; i < angles.length; i++) {
-
-            if (!Double.isFinite(cotangents[i])) {
-                continue;
-            }
-
-            double positionDifference =
-                    TAG_POSITIONS[i] - meanPosition;
-
-            double cotangentDifference =
-                    cotangents[i] - meanCotangent;
-
-            numerator += positionDifference * cotangentDifference;
-
-            denominator += positionDifference * positionDifference;
-        }
-
-        if (denominator < 1e-6) {
-            return Double.NaN;
-        }
-
-        double slope = numerator / denominator;
-
-        // Step 4: Calculate regression intercept
-        double intercept = meanCotangent - slope * meanPosition;
-
-        if (!Double.isFinite(intercept)) {
-            return Double.NaN;
-        }
-
-        // Step 5: Calculate angle toward hive center
-        double midpoint = Math.atan2(1.0, intercept);
-
-        // Step 6: Correct for opposite viewing side
-        if (viewingSide < 0.0) {
-            midpoint += Math.PI;
-        }
-
-        // Step 7: Convert to desired robot heading
-        double targetHeading = midpoint + SHOOTER_OFFSET;
-
-        return Math.toDegrees(Angle.normalize(targetHeading));
-    }
-
     /**
-     * Reads the AprilTags (fused with odometry), points the turret at the goal,
+     * Uses the odometry pose to point the turret at the goal,
      * and finishes once the turret is on target or the timeout expires.
      */
     public Command autoOPMODETurretAim(long timeoutMs,
@@ -301,11 +149,11 @@ public class AimingSubsystem {
                 })
 
                 .setExecute(() -> {
-                    // Refreshes combinedTargetHeading and robotHeading, which the turret reads
+                    // Refreshes targetHeading and robotHeading, which the turret reads
                     update(poseSupplier.get());
 
                     // No valid target (e.g. standing on the goal): hold still instead of feeding NaN to the turret
-                    if (!Double.isFinite(combinedTargetHeading)) {
+                    if (!Double.isFinite(targetHeading)) {
                         turret.stop();
                         lockHoldTimer.reset();
                         return;
@@ -319,7 +167,7 @@ public class AimingSubsystem {
                 })
 
                 .setDone(() ->
-                        (Double.isFinite(combinedTargetHeading)
+                        (Double.isFinite(targetHeading)
                                 && Math.abs(turret.getError()) <= TURRET_DONE_TOLERANCE_DEG
                                 && lockHoldTimer.milliseconds() >= LOCK_HOLD_MS)
                                 || autoAimTimer.milliseconds() >= timeoutMs
@@ -345,16 +193,9 @@ public class AimingSubsystem {
                 + brakeCoefficients.y() * angularVelocity * Math.abs(angularVelocity);
     }
 
+    /** Returns the odometry target in radians. TurretSubsystem uses this legacy name. */
     public double getCombinedTargetHeading() {
-        return combinedTargetHeading;
-    }
-
-    public double getVisionTargetHeading() {
-        return cameraTargetHeading;
-    }
-
-    public boolean isVisionAvailable() {
-        return Double.isFinite(cameraTargetHeading);
+        return targetHeading;
     }
 
     public double getRobotHeadingRadians() {
@@ -370,14 +211,14 @@ public class AimingSubsystem {
         boolean isAudienceSide = isAudienceSide(robot);
 
         double headingError = Angle.normalizeSigned(
-                combinedTargetHeading - robot.heading()
+                targetHeading - robot.heading()
         );
 
         double brakingDisplacement = getBrakingDisplacement(angularVelocity);
         double predictedHeading = robot.heading() + brakingDisplacement;
 
         double brakingError = Angle.normalizeSigned(
-                combinedTargetHeading - predictedHeading
+                targetHeading - predictedHeading
         );
 
         telemetry.addLine("===== AUTO AIM =====");
@@ -393,18 +234,7 @@ public class AimingSubsystem {
         telemetry.addLine("===== TARGETING =====");
 
         telemetry.addData("Aim goal X, Y", "%.2f, %.2f", goal.x(), goal.y());
-        telemetry.addData("Aim target intake heading (deg)", Math.toDegrees(getOdometryTargetHeading(robot, goal)));
-        telemetry.addData("Vision Target", "%.2f", cameraTargetHeading);
-        telemetry.addData("Combined Target", "%.2f", Math.toDegrees(combinedTargetHeading));
-
-        telemetry.addData("Vision Available",
-                Double.isFinite(cameraTargetHeading));
-
-        double correctionDegrees = Math.toDegrees(visionCorrection);
-        telemetry.addData("Smoothed Vision Correction", "%.2f", correctionDegrees);
-
-        telemetry.addData("Applied Vision Correction", "%.2f",
-                VISION_WEIGHT * correctionDegrees);
+        telemetry.addData("Odometry target heading (deg)", "%.2f", Math.toDegrees(targetHeading));
 
         telemetry.addLine("===== ROTATIONAL CONTROL =====");
 
@@ -422,7 +252,5 @@ public class AimingSubsystem {
 
         telemetry.addData("Predicted Heading", "%.2f deg",
                 Math.toDegrees(Angle.normalize(predictedHeading)));
-
-        visionSubsystem.addTelemetry(telemetry, isAudienceSide, isBlue);
     }
 }
