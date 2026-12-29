@@ -8,8 +8,8 @@ import org.firstinspires.ftc.teamcode.subsystems.Robot;
 import org.firstinspires.ftc.teamcode.utils.AutoPoseHandoff;
 
 @Configurable
-@TeleOp(name = "Test Teleop")
-public class testTeleop extends OpMode {
+@TeleOp(name = "Main TeleOp")
+public class mainTeleop extends OpMode {
 
     public static double DEFAULT_START_X = 133.63006482982172;
     public static double DEFAULT_START_Y = 31.62155591572124;
@@ -45,6 +45,8 @@ public class testTeleop extends OpMode {
         telemetry.addLine("Press (Y) on Gamepad 1 to Toggle");
         telemetry.addLine("----------------------------------");
         telemetry.addLine("Press START when ready.");
+        telemetry.addLine("Point turret straight back before START to set zero.");
+        telemetry.addLine("GP1 RB toggles turret auto-aim. Right stick steers.");
         telemetry.addLine("Shooter idles after START. GP1 RT: shoot | Start/Options: off/on.");
         telemetry.addLine("GP1 Back/Share: reset driving reference | LT: intake | LB: outtake.");
         telemetry.update();

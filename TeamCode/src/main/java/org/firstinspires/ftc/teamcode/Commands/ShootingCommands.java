@@ -1,3 +1,4 @@
+
 package org.firstinspires.ftc.teamcode.Commands;
 
 import com.pedropathing.ivy.Command;
@@ -8,7 +9,6 @@ import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
 public class ShootingCommands {
 
-    // The ISO routines previously fed shots using positive intake motor power.
     private static final double SHOT_FEED_POWER = 1.0;
 
     private final ShooterSubsystem shooterSubsystem;
@@ -19,35 +19,39 @@ public class ShootingCommands {
         this.intakeSubsystem = intakeSubsystem;
     }
 
-    // Uses one time budget for spinning up and feeding.
+    // Shoots using one time budget for spinning up and feeding
     public Command shoot(double seconds) {
         return shootWhenReady(seconds, seconds);
     }
 
-    // Brings the flywheel to shooting speed with the gate closed.
+    // Spins up the flywheel with the gate closed
     public Command spinUp(double seconds) {
         return runFor(seconds, shooterSubsystem::prepareShot);
     }
 
-    // Holds the lower intake preset with the gate closed while moving or collecting.
+    // Holds the lower intake preset with the gate closed
     public Command idle(double seconds) {
         return runFor(seconds, () -> setShooterState(ShooterSubsystem.ShooterState.INTAKING));
     }
 
-    // Feeds once at speed for the rest of the total shot time.
+    // Feeds once at speed for the rest of the total shot time
     public Command shootWhenReady(double totalSeconds, double maxSpinUpSeconds) {
         return shootWhenReady(totalSeconds, 0.0, maxSpinUpSeconds);
     }
 
-    // Keeps the gate closed until both the minimum delay and speed requirement are met.
+    // Keeps the gate closed until the minimum delay and speed requirement are met
     public Command shootWhenReady(double totalSeconds, double minSpinUpSeconds, double maxSpinUpSeconds) {
+
         requirePositiveSeconds(totalSeconds);
         requirePositiveSeconds(maxSpinUpSeconds);
+
         double spinUpDeadline = Math.min(totalSeconds, maxSpinUpSeconds);
+
         if (!Double.isFinite(minSpinUpSeconds) || minSpinUpSeconds < 0.0
                 || minSpinUpSeconds >= spinUpDeadline) {
             throw new IllegalArgumentException("Minimum spin-up must be nonnegative and before the deadline");
         }
+
         ElapsedTime timer = new ElapsedTime();
         boolean[] feeding = new boolean[1];
 
@@ -55,17 +59,23 @@ public class ShootingCommands {
                 .setStart(() -> {
                     feeding[0] = false;
                     intakeSubsystem.stop();
+                    intakeSubsystem.raiseDeflowerer();
                     shooterSubsystem.prepareShot();
                     timer.reset();
                 })
                 .setExecute(() -> {
                     shooterSubsystem.update();
+
                     double elapsedSeconds = timer.seconds();
-                    if (!feeding[0] && elapsedSeconds >= minSpinUpSeconds && elapsedSeconds < spinUpDeadline
+
+                    if (!feeding[0] && elapsedSeconds >= minSpinUpSeconds
+                            && elapsedSeconds < spinUpDeadline
                             && shooterSubsystem.isAtTargetSpeed()) {
+
                         setShooterState(ShooterSubsystem.ShooterState.SHOOTING);
-                        intakeSubsystem.currentIntakeState = IntakeSubsystem.IntakeState.INTAKE;
-                        intakeSubsystem.setFrontIntake(SHOT_FEED_POWER);
+
+                        intakeSubsystem.setState(IntakeSubsystem.IntakeState.INTAKE, SHOT_FEED_POWER);
+
                         feeding[0] = true;
                     }
                 })
@@ -85,7 +95,9 @@ public class ShootingCommands {
     }
 
     private Command runFor(double seconds, Runnable start) {
+
         requirePositiveSeconds(seconds);
+
         ElapsedTime timer = new ElapsedTime();
 
         return Command.build()

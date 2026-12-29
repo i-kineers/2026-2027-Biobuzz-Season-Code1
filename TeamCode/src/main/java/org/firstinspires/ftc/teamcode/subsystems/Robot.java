@@ -12,15 +12,36 @@ public class Robot {
     private final IntakeSubsystem intake;
     private final DriveSubsystem drive;
     private final ShooterSubsystem shooter;
+    private final AimingSubsystem aim;
+    private final TurretSubsystem turret;
+    private boolean targetValid;
 
     public Robot(HardwareMap hardwareMap, boolean isBlue, double startPoseX, double startPoseY, double heading) {
         intake = new IntakeSubsystem(hardwareMap);
         drive = new DriveSubsystem(hardwareMap, isBlue, startPoseX, startPoseY, heading);
         shooter = new ShooterSubsystem(hardwareMap);
+        aim = new AimingSubsystem(null, null, isBlue);
+        turret = new TurretSubsystem(hardwareMap, aim);
+        turret.stop();
     }
 
     public void mainLogic(Gamepad gamepad1, Gamepad gamepad2, Telemetry telemetry) {
         drive.drive(gamepad1);
+
+        if (gamepad1.rightBumperWasPressed()) {
+            aim.toggle();
+        }
+
+        aim.update(drive.getPose());
+
+        targetValid = Double.isFinite(aim.getCombinedTargetHeading()) && Double.isFinite(aim.getRobotHeadingRadians());
+        if (aim.isEnabled() && targetValid) {
+            turret.update();
+        } else {
+            turret.stop();
+            // Track encoder wraparound even when the servo is off.
+            turret.getEncoderAngle();
+        }
         intake.runIntake(gamepad1, 1);
         shooter.update(gamepad1, gamepad2);
         displayTelemetry(telemetry);
@@ -29,12 +50,21 @@ public class Robot {
     public void displayTelemetry(Telemetry driverStationTelemetry) {
         Telemetry telemetry = panels.getWrapper();
         drive.addTelemetry(telemetry);
+        telemetry.addData("Turret auto-aim (GP1 RB)",
+                !aim.isEnabled() ? "OFF" : targetValid ? "Tracking" : "No target");
+        telemetry.addData("Turret (deg)", "%.1f", turret.getTurretHeading());
+        if (aim.isEnabled() && targetValid) {
+            telemetry.addData("Target / error (deg)", "%.1f / %.1f",
+                    turret.getTargetHeading(), turret.getError());
+        }
         intake.addTelemetry(telemetry);
         shooter.addTelemetry(telemetry);
         panels.update(driverStationTelemetry);
     }
 
     public void stop() {
+        turret.stop();
+        aim.stop();
         shooter.stop();
         drive.stop();
         intake.stop();

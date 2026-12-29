@@ -14,7 +14,6 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 public class DriveSubsystem {
 
     private final Follower follower;
-    private final AimingSubsystem aiming;
     private double driverHeadingOffset = 0.0;
 
     // Keep the existing ramp-up behavior for forward, lateral, and turn input.
@@ -23,9 +22,7 @@ public class DriveSubsystem {
     private final InputRamper rxRamper = new InputRamper();
 
     public DriveSubsystem(HardwareMap hardwareMap, boolean isBlue, double startPoseX, double startPoseY, double heading) {
-        VisionSubsystem vision = new VisionSubsystem(hardwareMap);
         follower = Constants.create(hardwareMap);
-        aiming = new AimingSubsystem(vision, Constants.foresightConfig.headingFeedback.get(), isBlue);
         follower.setPose(new Pose(startPoseX, startPoseY, Math.toRadians(heading)));
     }
 
@@ -33,24 +30,16 @@ public class DriveSubsystem {
         if (gamepad.backWasPressed()) {
             resetHeading();
         }
-        if (gamepad.rightBumperWasPressed()) {
-            aiming.toggle();
-            rxRamper.reset();
-        }
-
         Pose robot = follower.pose();
-        aiming.update(robot);
 
         // Use the joystick conventions from Pedro's TeleOp guide.
         double forward = yRamper.rampInput(gamepad.left_stick_y);
         double lateral = xRamper.rampInput(gamepad.left_stick_x);
-        double turn = aiming.isEnabled()
-                ? aiming.calculateTurnPower(robot, follower.velocity().omega)
-                : rxRamper.rampInput(-gamepad.right_stick_x);
+        double turn = rxRamper.rampInput(-gamepad.right_stick_x);
 
         DrivePowers powers = ManualDrive.fieldCentric(forward, lateral, turn, robot.heading() - driverHeadingOffset);
 
-        // Apply translation and the selected turn input without entering position hold.
+        // Apply translation and manual rotation without entering position hold.
         follower.manual(powers);
         follower.update();
     }
@@ -61,13 +50,11 @@ public class DriveSubsystem {
         yRamper.reset();
         xRamper.reset();
         rxRamper.reset();
-        aiming.stop();
     }
 
-    /** Restores the configured reset pose and clears the aiming correction. */
+    /** Restores the configured reset pose. */
     public void resetHeading() {
         follower.setPose(new Pose(137.7, 16.5, Math.toRadians(270)));
-        aiming.resetTracking();
     }
 
     public Pose getPose() {
@@ -91,8 +78,6 @@ public class DriveSubsystem {
         telemetry.addData("Robot X (inches)", "%.1f", robot.x());
         telemetry.addData("Robot Y (inches)", "%.1f", robot.y());
         telemetry.addData("Heading (degrees)", "%.1f", getHeadingDegrees());
-
-        aiming.addTelemetry(telemetry, robot, follower.velocity().omega);
     }
 
     private static class InputRamper {

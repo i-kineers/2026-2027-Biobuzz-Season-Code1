@@ -1,3 +1,4 @@
+
 package org.firstinspires.ftc.teamcode.Commands;
 
 import com.pedropathing.ivy.Command;
@@ -21,9 +22,7 @@ public class IntakeCommands {
         return Command.build()
                 .setStart(() -> {
                     timer.reset();
-                    intakeSubsystem.currentIntakeState = IntakeSubsystem.IntakeState.INTAKE;
-                    intakeSubsystem.raiseDeflowerer();
-                    intakeSubsystem.setFrontIntake(-power);
+                    intakeSubsystem.setState(IntakeSubsystem.IntakeState.INTAKE, power);
                 })
                 .setDone(() -> timer.seconds() >= seconds)
                 .setEnd(condition -> intakeSubsystem.stop())
@@ -38,31 +37,32 @@ public class IntakeCommands {
         return Command.build()
                 .setStart(() -> {
                     timer.reset();
-                    intakeSubsystem.currentIntakeState = IntakeSubsystem.IntakeState.INTAKEFLOWER;
+                    intakeSubsystem.setState(IntakeSubsystem.IntakeState.INTAKEFLOWER, power);
                     intakeSubsystem.lowerDeflowerer();
-                    intakeSubsystem.setFrontIntake(-power);
                 })
                 .setDone(() -> timer.seconds() >= seconds)
-                .setEnd(condition -> intakeSubsystem.stop())
+                .setEnd(condition -> {
+                    intakeSubsystem.stop();
+                    intakeSubsystem.raiseDeflowerer();
+                })
                 .requiring(intakeSubsystem);
     }
 
+    // Starts intake without automatically stopping
     public Command startIntake(double power) {
+
         return Command.build()
-                .setStart(() -> {
-                    intakeSubsystem.currentIntakeState = IntakeSubsystem.IntakeState.INTAKE;
-                    intakeSubsystem.setFrontIntake(power);
-                })
+                .setStart(() ->
+                        intakeSubsystem.setState(IntakeSubsystem.IntakeState.INTAKE, power))
                 .setDone(() -> true)
                 .requiring(intakeSubsystem);
     }
 
+    // Stops intake
     public Command stopIntake() {
+
         return Command.build()
-                .setStart(() -> {
-                    intakeSubsystem.currentIntakeState = IntakeSubsystem.IntakeState.IDLE;
-                    intakeSubsystem.setFrontIntake(0);
-                })
+                .setStart(() -> intakeSubsystem.setState(IntakeSubsystem.IntakeState.IDLE, 0))
                 .setDone(() -> true)
                 .requiring(intakeSubsystem);
     }
@@ -71,14 +71,13 @@ public class IntakeCommands {
     public Command toggleFlower() {
 
         return Command.build()
-                .setStart(() -> {
-                    intakeSubsystem.toggleDeflowerer();
-                })
+                .setStart(() -> intakeSubsystem.toggleDeflowerer())
                 .setDone(() -> true)
                 .requiring(intakeSubsystem);
     }
 
     public Command lowerFlower() {
+
         return Command.build()
                 .setStart(() -> intakeSubsystem.lowerDeflowerer())
                 .setDone(() -> true)
@@ -86,6 +85,7 @@ public class IntakeCommands {
     }
 
     public Command raiseFlower() {
+
         return Command.build()
                 .setStart(() -> intakeSubsystem.raiseDeflowerer())
                 .setDone(() -> true)
@@ -100,9 +100,7 @@ public class IntakeCommands {
         return Command.build()
                 .setStart(() -> {
                     timer.reset();
-                    intakeSubsystem.currentIntakeState = IntakeSubsystem.IntakeState.OUTTAKE;
-                    intakeSubsystem.raiseDeflowerer();
-                    intakeSubsystem.setFrontIntake(power);
+                    intakeSubsystem.setState(IntakeSubsystem.IntakeState.OUTTAKE, power);
                 })
                 .setDone(() -> timer.seconds() >= seconds)
                 .setEnd(condition -> intakeSubsystem.stop())

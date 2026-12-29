@@ -1,88 +1,134 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
-import com.pedropathing.ivy.Command;
-import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.Gamepad;
-import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.Servo;
-import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.hardware.*;
+import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class IntakeSubsystem {
 
-    private static final double GATE_POSITION_STEP = 0.05;
+    private final DcMotor leftIntake;
+    private final DcMotor rightIntake;
+    private final Servo deflowerer;
 
-    private final DcMotor frontIntake;
-    private final Servo Deflowerer;
-
-    // Keep tuned presets between loops; reset them when this subsystem is recreated.
-
+    // Deflowerer positions
     private final double deflowererDown = 0.7;
     private final double deflowererUp = 0.2;
-    private boolean teleOpInitialized;
+    private boolean deflowererLowered = false;
 
-    public enum IntakeState {IDLE, INTAKE,INTAKEFLOWER, OUTTAKE}
-    public IntakeState currentIntakeState = IntakeState.IDLE;
-    private final ElapsedTime autoIntakeTimer = new ElapsedTime();
-
-    public IntakeSubsystem(HardwareMap hardwareMap) {
-        frontIntake = hardwareMap.get(DcMotor.class, "intake");
-        Deflowerer = hardwareMap.get(Servo.class, "Deflowerer");
-        frontIntake.setDirection(DcMotor.Direction.FORWARD);
-        frontIntake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+    // Intake FSM
+    public enum IntakeState {
+        IDLE,
+        INTAKE,
+        INTAKEFLOWER,
+        OUTTAKE
     }
 
-    public void runIntake(Gamepad gamepad, double power) {
-        if (!teleOpInitialized) {
-            raiseDeflowerer();
-            teleOpInitialized = true;
+    private IntakeState currentIntakeState = IntakeState.IDLE;
+    private double intakePower = 0;
+
+    public IntakeSubsystem(HardwareMap hardwareMap) {
+
+        leftIntake = hardwareMap.get(DcMotor.class, "leftIntake");
+        rightIntake = hardwareMap.get(DcMotor.class, "rightIntake");
+        deflowerer = hardwareMap.get(Servo.class, "Deflowerer");
+
+        leftIntake.setDirection(DcMotor.Direction.FORWARD);
+        rightIntake.setDirection(DcMotor.Direction.REVERSE);
+
+        leftIntake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        rightIntake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+
+        setIntakePower(0);
+        raiseDeflowerer();
+    }
+
+    // Changes the intake FSM state
+    public void setState(IntakeState newState, double power) {
+
+        power = Range.clip(Math.abs(power), 0, 1);
+
+        if (currentIntakeState == newState && intakePower == power) {
+            return;
         }
+
+        currentIntakeState = newState;
+        intakePower = power;
+
+        switch (currentIntakeState) {
+
+            case IDLE:
+                setIntakePower(0);
+                break;
+
+            case INTAKE: // The INTAKE and INTAKEFLOWER case both share the same line of code
+            case INTAKEFLOWER:
+                setIntakePower(intakePower);
+                break;
+
+            case OUTTAKE:
+                setIntakePower(-intakePower);
+                break;
+        }
+    }
+
+    // TeleOp intake controls
+    public void runIntake(Gamepad gamepad, double power) {
 
         if (gamepad.left_trigger > 0.1) {
-            currentIntakeState = IntakeState.INTAKE;
-            setFrontIntake(power);
+            setState(IntakeState.INTAKE, power);
+
         } else if (gamepad.left_bumper) {
-            currentIntakeState = IntakeState.OUTTAKE;
-            setFrontIntake(-power);
+            setState(IntakeState.OUTTAKE, power);
+
         } else {
-            currentIntakeState = IntakeState.IDLE;
-            setFrontIntake(0);
+            setState(IntakeState.IDLE, 0);
         }
 
+        // Independent deflowerer control
         if (gamepad.aWasPressed()) {
             toggleDeflowerer();
         }
     }
 
-    public void toggleDeflowerer() {
-        if (Deflowerer.getPosition() == deflowererUp) {
-            lowerDeflowerer();
-        } else {
-            raiseDeflowerer();
-        }
+    // Independent deflowerer controls
+    public void raiseDeflowerer() {
+        deflowerer.setPosition(deflowererUp);
+        deflowererLowered = false;
     }
 
     public void lowerDeflowerer() {
-        Deflowerer.setPosition(deflowererDown);
+        deflowerer.setPosition(deflowererDown);
+        deflowererLowered = true;
     }
 
-    public void raiseDeflowerer() {
-        Deflowerer.setPosition(deflowererUp);
+    public void toggleDeflowerer() {
+
+        if (deflowererLowered) {
+            raiseDeflowerer();
+        } else {
+            lowerDeflowerer();
+        }
     }
 
-    public void setFrontIntake(double power) {
-        frontIntake.setPower(power);
+    // Intake motor control
+    private void setIntakePower(double power) {
+        leftIntake.setPower(power);
+        rightIntake.setPower(power);
     }
 
+    public IntakeState getCurrentState() {
+        return currentIntakeState;
+    }
 
     public void addTelemetry(Telemetry telemetry) {
-        telemetry.addData("Intake state", currentIntakeState);
-        telemetry.addLine("GP1 LT: intake | LB: outtake | A: toggle deflowerer");
+        telemetry.addData("Intake State", currentIntakeState);
+        telemetry.addData("Intake Power", intakePower);
+        telemetry.addData("Deflowerer Lowered", deflowererLowered);
+        telemetry.addLine("GP1 LT: Intake | LB: Outtake | A: Toggle Deflowerer");
     }
 
+    // Stops intake motors without changing deflowerer position
     public void stop() {
-        currentIntakeState = IntakeState.IDLE;
-        setFrontIntake(0);
-        raiseDeflowerer();
+        setState(IntakeState.IDLE, 0);
     }
 }

@@ -23,7 +23,7 @@ public class ShooterSubsystem {
     // Operating speeds, independent of the feedforward calibration points above.
     // Idle is a separately tunable preset; changing the shooting target leaves it unchanged.
     public static double SHOOTING_TARGET_TPS = 1700;
-    public double IDLE_TARGET_TPS = SHOOTING_TARGET_TPS * 0.8;
+    public double IDLE_TARGET_TPS = SHOOTING_TARGET_TPS * 1;
 
     private static final double RECOVERY_START_RATIO = 0.95;
     private static final double READY_SPEED_RATIO = 0.98;
