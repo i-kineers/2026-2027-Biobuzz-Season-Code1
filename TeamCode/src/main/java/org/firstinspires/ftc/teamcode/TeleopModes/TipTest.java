@@ -11,8 +11,8 @@ import org.firstinspires.ftc.teamcode.subsystems.WebcamVisionSubsystem;
 public class TipTest extends OpMode {
 
     private WebcamVisionSubsystem vision;
-    private final boolean isBlue = true;          // change for your side
-    private final boolean isAudienceSide = true;  // change for your side
+    private boolean isBlue = true;          // change for your side
+    private boolean isAudienceSide = true;  // change for your side
 
     @Override
     public void init() {
@@ -20,8 +20,14 @@ public class TipTest extends OpMode {
     }
     @Override
     public void init_loop() {
-        // lets you check the camera before pressing start
+        if (gamepad1.dpad_left) isBlue = true;                 // X = blue
+        if (gamepad1.dpad_right) isBlue = false;                // B = red
+        if (gamepad1.dpad_down) isAudienceSide = true;  // audience
+        if (gamepad1.dpad_up) isAudienceSide = false;   // scoring
+
         vision.update();
+        telemetry.addData("Looking for", (isBlue ? "BLUE " : "RED ")
+                + (isAudienceSide ? "AUDIENCE" : "SCORING"));
         vision.addTelemetry(telemetry);
         telemetry.update();
     }

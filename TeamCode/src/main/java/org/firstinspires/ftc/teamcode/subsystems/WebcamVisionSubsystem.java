@@ -24,8 +24,8 @@ public class WebcamVisionSubsystem {
     // Tune these on the field
     private static final double LOCK_MS = 250;   // hive seen this long to lock
     private static final double LOST_MS = 150;   // hive gone this long counts as a tip
-    private static final double LOCK_DEG = 10;   // degrees from center needed to lock
-    private static final double EDGE_DEG = 20;   // beyond this, it probably left the frame
+    private static final double LOCK_DEG = 60;   // degrees from center needed to lock
+    private static final double EDGE_DEG = 70;   // beyond this, it probably left the frame
     private static final double STALE_MS = 200;  // no new frame for this long = camera problem
 
     private final AprilTagProcessor aprilTag;
@@ -82,7 +82,6 @@ public class WebcamVisionSubsystem {
         }
         return null;
     }
-
     public void updateTipDetection(boolean isBlue, boolean isAudienceSide) {
         AprilTagClusterDetection hive = findHive(isBlue, isAudienceSide);
         boolean visible = hive != null;
@@ -117,7 +116,6 @@ public class WebcamVisionSubsystem {
                 break;
         }
     }
-
     public void resetTipDetection() {
         tipState = TipState.SEARCHING;
         tipTimer.reset();
