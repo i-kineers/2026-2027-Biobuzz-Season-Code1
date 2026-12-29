@@ -1,5 +1,5 @@
 
-package org.firstinspires.ftc.teamcode.NMAuto;
+package org.firstinspires.ftc.teamcode.ProtoAutos.NMAuto;
 
 import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;

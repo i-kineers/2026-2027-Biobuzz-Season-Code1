@@ -17,7 +17,7 @@
 //
 //
 //import static com.pedropathing.ivy.Scheduler.schedule;
-//
+//// will not be used
 //
 //@Autonomous(name = "PathTestAutoTurret", group = "Autonomous")
 //public class REDAutoTurret extends OpMode {
