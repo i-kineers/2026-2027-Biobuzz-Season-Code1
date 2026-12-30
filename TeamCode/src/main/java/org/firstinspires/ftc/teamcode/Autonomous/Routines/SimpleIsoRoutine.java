@@ -12,9 +12,6 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
 
 public class SimpleIsoRoutine {
     private static final double MAX_SPIN_UP_SECONDS = 1.5;
-    private static final double POOR_ISO_MIN_SPIN_UP_SECONDS = 2.0;
-    private static final double POOR_ISO_MAX_SPIN_UP_SECONDS = 3.5;
-    private static final double POOR_ISO_TOTAL_SHOT_SECONDS = 5.0;
 
     private final Follower follower;
     private final pathMod pathModifier;
