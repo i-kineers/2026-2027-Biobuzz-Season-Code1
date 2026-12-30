@@ -6,29 +6,36 @@ import org.firstinspires.ftc.teamcode.Autonomous.Paths.Fulliso;
 import org.firstinspires.ftc.teamcode.Autonomous.Paths.SimpleIso;
 import org.firstinspires.ftc.teamcode.Commands.IntakeCommands;
 import org.firstinspires.ftc.teamcode.Commands.ShootingCommands;
+import org.firstinspires.ftc.teamcode.Commands.TurretVisionCommands;
 import org.firstinspires.ftc.teamcode.utils.pathMod;
 
 import static com.pedropathing.ivy.groups.Groups.parallel;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 
 public class FullisoRoutine {
-    private static final double MAX_SPIN_UP_SECONDS = 1.5;
 
     private final Follower follower;
     private final pathMod pathModifier;
     private final IntakeCommands intakeCommands;
     private final ShootingCommands shootingCommands;
+    private final TurretVisionCommands turretVisionCommands;
 
-    public FullisoRoutine(Follower follower, IntakeCommands intakeCommands, ShootingCommands shootingCommands) {
+    public FullisoRoutine(Follower follower, IntakeCommands intakeCommands, ShootingCommands shootingCommands,TurretVisionCommands turretVisionCommands ) {
         this.follower = follower;
         this.pathModifier = new pathMod(follower);
         this.intakeCommands = intakeCommands;
         this.shootingCommands = shootingCommands;
+        this.turretVisionCommands = turretVisionCommands;
     }
 
-    public Command Fulliso(Fulliso FullIso){
+    public Command Fulliso(Fulliso FullIso, boolean isBlue, boolean isAudienceSide){
         return parallel(
                 shootingCommands.spinUp(30),
+                sequential(
+                        shootingCommands.openGate(),
+                        turretVisionCommands.detectTips(3.0, isBlue, !isAudienceSide),
+                        shootingCommands.closeGate()
+                ),
                 parallel(
                       pathModifier.customFollow(FullIso.gardenIntake(), 50, 1, 0.5),
                         sequential(
@@ -40,7 +47,10 @@ public class FullisoRoutine {
                         pathModifier.customFollow(FullIso.audienceShoot(), 90, 1, 0.5),
                         sequential(
                                 pathModifier.waitUntilPercentage(0.9),
-                                shootingCommands.openGate()
+                                parallel(
+                                        shootingCommands.openGate(),
+                                        turretVisionCommands.detectTips(1.0, isBlue, isAudienceSide)
+                                )
                         )
                 ),
                 parallel(
@@ -49,7 +59,8 @@ public class FullisoRoutine {
                                 pathModifier.waitUntilPercentage(0.2),
                                 parallel(
                                         intakeCommands.intakeFlower(0.8,3 ),
-                                        shootingCommands.openGate()
+                                        shootingCommands.openGate(),
+                                        turretVisionCommands.detectTips(1.0, isBlue, isAudienceSide)
                                 ),
                                 pathModifier.waitUntilPercentage(0.9),
                                 shootingCommands.closeGate()
@@ -70,7 +81,11 @@ public class FullisoRoutine {
                                 pathModifier.waitUntilPercentage(0.2),
                                 intakeCommands.raiseFlower(),
                                 pathModifier.waitUntilPercentage(0.8),
-                                shootingCommands.openGate()
+                                parallel(
+                                        shootingCommands.openGate(),
+                                        turretVisionCommands.detectTips(1.0, isBlue, !isAudienceSide)
+                                )
+
                         )
                 ),
                 pathModifier.customFollow(FullIso.park())
