@@ -121,4 +121,15 @@ public class ShootingCommands {
             throw new IllegalArgumentException("Shooter duration must be finite and positive");
         }
     }
+    public Command openGate() {
+        return Command.build()
+                .setStart(shooterSubsystem::openGate)
+                .setDone(() -> true);
+    }
+
+    public Command closeGate() {
+        return Command.build()
+                .setStart(shooterSubsystem::closeGate)
+                .setDone(() -> true);
+    }
 }

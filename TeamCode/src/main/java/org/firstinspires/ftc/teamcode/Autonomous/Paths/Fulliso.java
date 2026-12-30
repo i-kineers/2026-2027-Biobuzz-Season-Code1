@@ -27,9 +27,9 @@ public class Fulliso {
     private final Pose middleFlowerControl2 = poseFactory.of(141.5, 2.6554, 0);
     private final Pose middleFlowerControl3 = poseFactory.of(84.1456, 104.6566, 0);
     private final Pose scoringSideShootStart = poseFactory.of(127.1879, 95.507, 0);
-    private final Pose scoringSideShoot = poseFactory.of(111.0899, 134.2191, 0);
+    private final Pose scoringSideShoot = poseFactory.of(110.7559, 128.8764, 45);
     private final Pose scoringSideShootControl1 = poseFactory.of(92.0439, 93.739, 0);
-    private final Pose parkStart = poseFactory.of(111.0899, 134.2191, 0);
+    private final Pose parkStart = poseFactory.of(110.7559, 128.8764, 45);
     private final Pose park = poseFactory.of(130.3567, 45.5318, 0);
 
     public Path gardenIntake() {
@@ -56,4 +56,3 @@ public class Fulliso {
         return Paths.line(parkStart, park).linear(parkStart, park);
     }
 }
-

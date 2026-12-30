@@ -43,7 +43,7 @@ public class IntakeCommands {
                 .setDone(() -> timer.seconds() >= seconds)
                 .setEnd(condition -> {
                     intakeSubsystem.stop();
-                    intakeSubsystem.raiseDeflowerer();
+//                    intakeSubsystem.raiseDeflowerer();
                 })
                 .requiring(intakeSubsystem);
     }

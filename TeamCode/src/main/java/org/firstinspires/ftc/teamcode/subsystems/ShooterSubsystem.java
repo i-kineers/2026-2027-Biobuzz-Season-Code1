@@ -46,6 +46,9 @@ public class ShooterSubsystem {
     private boolean wasBangBang = false;
     private boolean isRecovering = false;
     private double lastRecoveryTime = 0.0;
+    private static final double GATE_OPEN = 0.9;
+    private static final double GATE_CLOSED = 0.0;
+    private boolean gateOpen = false;
 
     public enum ShooterState {OFF, SHOOTING, INTAKING}
     public ShooterState shooterState = ShooterState.INTAKING;
@@ -250,7 +253,19 @@ public class ShooterSubsystem {
         pidTimer.reset();
         recoveryTimer.reset();
     }
+    public void openGate() {
+        gateOpen = true;
+        gate.setPosition(GATE_OPEN);
+    }
 
+    public void closeGate() {
+        gateOpen = false;
+        gate.setPosition(GATE_CLOSED);
+    }
+
+    public boolean isGateOpen() {
+        return gateOpen;
+    }
     public double getTargetTPS() {
         return targetTPS;
     }
