@@ -13,14 +13,14 @@ import java.util.function.Supplier;
 public class AimingSubsystem {
 
     // Localization heading follows the intake. The shooter faces the rear.
-    private static final double SHOOTER_OFFSET = Math.toRadians(180.0);
+    private static final double SHOOTER_OFFSET = Math.toRadians(0);
     private static final double AIM_STOP_THRESHOLD = Math.toRadians(1.5);
     private static final double AIM_RESTART_THRESHOLD = Math.toRadians(2.5);
     private double robotHeading = Double.NaN;
 
     // Goal coordinates use the same field frame as the localization pose.
-    private final Pose oppGoalPose = new Pose(84.05, 81.77);
-    private final Pose audienceGoalPose = new Pose(84.05, 56.8);
+    private final Pose oppGoalPose = new Pose(84.05, 85);
+    private final Pose audienceGoalPose = new Pose(84.05, 55);
     private final Controller headingController;
     private final boolean isBlue;
 
@@ -204,6 +204,14 @@ public class AimingSubsystem {
 
     public double getRobotHeadingDegrees() {
         return Math.toDegrees(robotHeading);
+    }
+
+    public String getSelectedGoalName(Pose robot) {
+        return isAudienceSide(robot) ? "Audience" : "Non-Audience";
+    }
+
+    public Pose getTargetGoalPose(Pose robot) {
+        return getSelectedGoalPose(robot);
     }
 
     public void addTelemetry(Telemetry telemetry, Pose robot, double angularVelocity) {
