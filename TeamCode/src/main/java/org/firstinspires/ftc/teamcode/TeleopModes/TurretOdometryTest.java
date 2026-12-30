@@ -32,6 +32,7 @@ public class TurretOdometryTest extends OpMode {
     public static double kP = 0.005;
     public static double kI = 0.0;
     public static double kD = 0.0001;
+    public static double kS = 0;
 
     @Override
     public void init() {
@@ -123,7 +124,7 @@ public class TurretOdometryTest extends OpMode {
         double dx = goal.x() - pose.x();
         double dy = goal.y() - pose.y();
 
-        double distance = Math.hypot(dx, dy);
+        double distance = aim.getDistanceToGoal(pose);
 
         double goalBearing = normalizeAngle(
                 Math.toDegrees(Math.atan2(dy, dx))
@@ -152,7 +153,7 @@ public class TurretOdometryTest extends OpMode {
         testTelemetry.addData("Target Goal", aim.getSelectedGoalName(pose));
         testTelemetry.addData("Goal X", goal.x());
         testTelemetry.addData("Goal Y", goal.y());
-        testTelemetry.addData("Distance to Goal", distance);
+        testTelemetry.addData("Distance to goal (in)", "%.2f", distance);
         testTelemetry.addData("Goal Field Bearing", goalBearing);
 
         // Robot localization

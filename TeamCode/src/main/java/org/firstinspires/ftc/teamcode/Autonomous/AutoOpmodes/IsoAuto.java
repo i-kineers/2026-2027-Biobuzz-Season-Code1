@@ -12,6 +12,7 @@ import org.firstinspires.ftc.teamcode.Autonomous.Routines.IsoRoutine;
 import org.firstinspires.ftc.teamcode.Commands.IntakeCommands;
 import org.firstinspires.ftc.teamcode.Commands.ShootingCommands;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.subsystems.AimingSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.utils.AutoPoseHandoff;
@@ -20,6 +21,7 @@ import org.firstinspires.ftc.teamcode.utils.AutoPoseHandoff;
 public class IsoAuto extends OpMode {
 
     private Follower follower;
+    private final AimingSubsystem aim = new AimingSubsystem(null, null, true);
     private IntakeSubsystem intakeSubsystem;
     private ShooterSubsystem shooterSubsystem;
     private Command autoCommand;
@@ -64,8 +66,12 @@ public class IsoAuto extends OpMode {
     public void loop() {
 
         follower.update();
+        double distance = aim.getDistanceToGoal(follower.pose());
+        shooterSubsystem.setGoalDistance(distance);
         Scheduler.execute();
 
+        telemetry.addData("Distance to goal (in)", "%.2f", distance);
+        telemetry.addData("Shooter target (TPS)", shooterSubsystem.getTargetTPS());
         telemetry.addData("X", follower.pose().x());
         telemetry.addData("Y", follower.pose().y());
         telemetry.addData("Heading",

@@ -15,6 +15,7 @@ public class Robot {
     private final AimingSubsystem aim;
     private final TurretSubsystem turret;
     private boolean targetValid;
+    private double distanceToGoal;
 
     public Robot(HardwareMap hardwareMap, boolean isBlue, double startPoseX, double startPoseY, double heading) {
         intake = new IntakeSubsystem(hardwareMap);
@@ -43,6 +44,8 @@ public class Robot {
             turret.getEncoderAngle();
         }
         intake.runIntake(gamepad1, 1);
+        distanceToGoal = aim.getDistanceToGoal(drive.getPose());
+        shooter.setGoalDistance(distanceToGoal);
         shooter.update(gamepad1, gamepad2);
         displayTelemetry(telemetry);
     }
@@ -50,6 +53,7 @@ public class Robot {
     public void displayTelemetry(Telemetry driverStationTelemetry) {
         Telemetry telemetry = panels.getWrapper();
         drive.addTelemetry(telemetry);
+        telemetry.addData("Distance to goal (in)", "%.2f", distanceToGoal);
         telemetry.addData("Turret auto-aim (GP1 RB)",
                 !aim.isEnabled() ? "OFF" : targetValid ? "Tracking" : "No target");
         telemetry.addData("Turret (deg)", "%.1f", turret.getTurretHeading());
