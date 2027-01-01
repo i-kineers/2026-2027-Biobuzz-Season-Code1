@@ -35,7 +35,7 @@ public class FlywheelTuner extends LinearOpMode {
             tunerTelemetry.addData("Start (in, in, deg)", "%.1f, %.1f, %.1f",
                     startPose.x(), startPose.y(), Math.toDegrees(startPose.heading()));
             tunerTelemetry.addLine("GP1: D-pad Up/Down = P | Right/Left = I | Y/X = D");
-            tunerTelemetry.addLine("Start/Options = off/on | RT opens gate at the selected speed");
+            tunerTelemetry.addLine("Start/Options = off/on | RT opens gate and runs intake");
             tunerTelemetry.addLine("GP1 LB/RB = shooting target -/+20 TPS (minimum 20 TPS)");
             panels.update(telemetry);
             waitForStart();
@@ -43,7 +43,6 @@ public class FlywheelTuner extends LinearOpMode {
             while (opModeIsActive()) {
                 follower.update();
                 Pose pose = follower.pose();
-                intake.runIntake(gamepad1, 1);
 
 
                 if (gamepad1.dpadUpWasPressed()) {
@@ -71,7 +70,7 @@ public class FlywheelTuner extends LinearOpMode {
                     shooter.setShootingTargetTPS(Math.max(changeTPS, shooter.SHOOTING_TARGET_TPS - changeTPS));
                 }
 
-                shooter.update(gamepad1, gamepad2);
+                shooter.update(gamepad1, gamepad2, intake);
 
                 tunerTelemetry.addData("Shooter state", shooter.getShooterState());
                 tunerTelemetry.addData("Selected goal", aim.getSelectedGoalName(pose));
@@ -89,6 +88,7 @@ public class FlywheelTuner extends LinearOpMode {
             }
         } finally {
             shooter.stop();
+            intake.stop();
         }
     }
 }

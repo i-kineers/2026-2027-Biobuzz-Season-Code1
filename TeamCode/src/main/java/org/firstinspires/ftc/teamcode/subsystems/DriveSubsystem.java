@@ -27,9 +27,6 @@ public class DriveSubsystem {
     }
 
     public void drive(Gamepad gamepad) {
-        if (gamepad.backWasPressed()) {
-            resetHeading();
-        }
         Pose robot = follower.pose();
 
         // Use the joystick conventions from Pedro's TeleOp guide.
@@ -54,7 +51,7 @@ public class DriveSubsystem {
 
     /** Restores the configured reset pose. */
     public void resetHeading() {
-        follower.setPose(new Pose(137.7, 16.5, Math.toRadians(270)));
+        follower.setPose(new Pose(137.7, 16.5, Math.toRadians(180)));
     }
 
     public Pose getPose() {
@@ -72,7 +69,7 @@ public class DriveSubsystem {
     public void addTelemetry(Telemetry telemetry) {
         Pose robot = follower.pose();
         telemetry.addData("Drive", isHolding() ? "Holding position" : "Field-centric");
-        telemetry.addLine("GP1 Back/Share: reset driving reference");
+        telemetry.addLine("GP1 Back/Share: reset field pose and aiming controllers");
 
         telemetry.addLine("===== LOCALIZATION =====");
         telemetry.addData("Robot X (inches)", "%.1f", robot.x());

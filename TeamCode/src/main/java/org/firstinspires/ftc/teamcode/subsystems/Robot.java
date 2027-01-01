@@ -27,6 +27,11 @@ public class Robot {
     }
 
     public void mainLogic(Gamepad gamepad1, Gamepad gamepad2, Telemetry telemetry) {
+        if (gamepad1.backWasPressed()) {
+            drive.resetHeading();
+            aim.resetTracking();
+            turret.resetPID();
+        }
         drive.drive(gamepad1);
 
         if (gamepad1.rightBumperWasPressed()) {
@@ -43,10 +48,9 @@ public class Robot {
             // Track encoder wraparound even when the servo is off.
             turret.getEncoderAngle();
         }
-        intake.runIntake(gamepad1, 1);
         distanceToGoal = aim.getDistanceToGoal(drive.getPose());
         shooter.setGoalDistance(distanceToGoal);
-        shooter.update(gamepad1, gamepad2);
+        shooter.update(gamepad1, gamepad2, intake);
         displayTelemetry(telemetry);
     }
 
