@@ -14,9 +14,7 @@ import org.firstinspires.ftc.teamcode.Commands.IntakeCommands;
 import org.firstinspires.ftc.teamcode.Commands.ShootingCommands;
 import org.firstinspires.ftc.teamcode.Commands.TurretVisionCommands;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
-import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
-import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
-import org.firstinspires.ftc.teamcode.subsystems.WebcamVisionSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.*;
 import org.firstinspires.ftc.teamcode.utils.AutoPoseHandoff;
 
 @Autonomous(name = "Full ISO Auto", group = "Autonomous")
@@ -25,6 +23,8 @@ public class FullIsoAuto extends OpMode{
     private IntakeSubsystem intakeSubsystem;
     private ShooterSubsystem shooterSubsystem;
     private WebcamVisionSubsystem webcamVisionSubsystem;
+    private TurretSubsystem turret;
+    private AimingSubsystem aim;
     private Command autoCommand;
     private boolean started;
     private Fulliso paths;
@@ -44,6 +44,8 @@ public class FullIsoAuto extends OpMode{
         intakeSubsystem.raiseDeflowerer();
         shooterSubsystem = new ShooterSubsystem(hardwareMap);
         webcamVisionSubsystem = new WebcamVisionSubsystem(hardwareMap);
+        turret = new TurretSubsystem(hardwareMap, aim);
+        aim = new AimingSubsystem(null, null, isBlue);
         IntakeCommands intakeCommands = new IntakeCommands(intakeSubsystem);
         ShootingCommands shootingCommands = new ShootingCommands(shooterSubsystem, intakeSubsystem);
         TurretVisionCommands turretVisionCommands = new TurretVisionCommands();

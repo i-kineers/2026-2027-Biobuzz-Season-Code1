@@ -31,6 +31,8 @@ public class FullisoRoutine {
     public Command Fulliso(Fulliso FullIso, boolean isBlue, boolean isAudienceSide){
         return parallel(
                 shootingCommands.spinUp(30),
+                turretVisionCommands.TurretAim(follower::pose),
+                sequential(
                 sequential(
                         shootingCommands.openGate(),
                         turretVisionCommands.detectTips(3.0, isBlue, !isAudienceSide),
@@ -88,7 +90,9 @@ public class FullisoRoutine {
 
                         )
                 ),
-                pathModifier.customFollow(FullIso.park())
+                pathModifier.customFollow(FullIso.park()),
+                turretVisionCommands.stopTurretAim()
+                )
         );
     }
 
