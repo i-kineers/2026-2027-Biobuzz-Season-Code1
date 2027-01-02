@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.Autonomous.Routines;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import org.firstinspires.ftc.teamcode.Autonomous.Paths.Fulliso;
-import org.firstinspires.ftc.teamcode.Autonomous.Paths.SimpleIso;
 import org.firstinspires.ftc.teamcode.Commands.IntakeCommands;
 import org.firstinspires.ftc.teamcode.Commands.ShootingCommands;
 import org.firstinspires.ftc.teamcode.Commands.TurretVisionCommands;
@@ -35,7 +34,8 @@ public class FullisoRoutine {
                 sequential(
                 sequential(
                         shootingCommands.openGate(),
-                        turretVisionCommands.detectTips(3.0, isBlue, !isAudienceSide),
+//                        turretVisionCommands.detectTips(3.0, isBlue, !isAudienceSide),
+                        pathModifier.waitSeconds(2),
                         shootingCommands.closeGate()
                 ),
                 parallel(
@@ -51,7 +51,8 @@ public class FullisoRoutine {
                                 pathModifier.waitUntilPercentage(0.9),
                                 parallel(
                                         shootingCommands.openGate(),
-                                        turretVisionCommands.detectTips(1.0, isBlue, isAudienceSide)
+//                                        turretVisionCommands.detectTips(1.0, isBlue, isAudienceSide)
+                                        pathModifier.waitSeconds(1)
                                 )
                         )
                 ),
@@ -62,7 +63,8 @@ public class FullisoRoutine {
                                 parallel(
                                         intakeCommands.intakeFlower(0.8,3 ),
                                         shootingCommands.openGate(),
-                                        turretVisionCommands.detectTips(1.0, isBlue, isAudienceSide)
+//                                        turretVisionCommands.detectTips(1.0, isBlue, isAudienceSide)
+                                        pathModifier.waitSeconds(1)
                                 ),
                                 pathModifier.waitUntilPercentage(0.9),
                                 shootingCommands.closeGate()
@@ -85,7 +87,8 @@ public class FullisoRoutine {
                                 pathModifier.waitUntilPercentage(0.8),
                                 parallel(
                                         shootingCommands.openGate(),
-                                        turretVisionCommands.detectTips(1.0, isBlue, !isAudienceSide)
+//                                        turretVisionCommands.detectTips(1.0, isBlue, !isAudienceSide)
+                                        pathModifier.waitSeconds(1)
                                 )
 
                         )

@@ -15,6 +15,7 @@ public class Robot {
     private final AimingSubsystem aim;
     private final TurretSubsystem turret;
     private boolean targetValid;
+    private double distanceToGoal;
 
     public Robot(HardwareMap hardwareMap, boolean isBlue, double startPoseX, double startPoseY, double heading) {
         intake = new IntakeSubsystem(hardwareMap);
@@ -26,6 +27,11 @@ public class Robot {
     }
 
     public void mainLogic(Gamepad gamepad1, Gamepad gamepad2, Telemetry telemetry) {
+        if (gamepad1.backWasPressed()) {
+            drive.resetHeading();
+            aim.resetTracking();
+            turret.resetPID();
+        }
         drive.drive(gamepad1);
 
         if (gamepad1.rightBumperWasPressed()) {
@@ -42,14 +48,16 @@ public class Robot {
             // Track encoder wraparound even when the servo is off.
             turret.getEncoderAngle();
         }
-        intake.runIntake(gamepad1, 1);
-        shooter.update(gamepad1, gamepad2);
+        distanceToGoal = aim.getDistanceToGoal(drive.getPose());
+        shooter.setGoalDistance(distanceToGoal);
+        shooter.update(gamepad1, gamepad2, intake);
         displayTelemetry(telemetry);
     }
 
     public void displayTelemetry(Telemetry driverStationTelemetry) {
         Telemetry telemetry = panels.getWrapper();
         drive.addTelemetry(telemetry);
+        telemetry.addData("Distance to goal (in)", "%.2f", distanceToGoal);
         telemetry.addData("Turret auto-aim (GP1 RB)",
                 !aim.isEnabled() ? "OFF" : targetValid ? "Tracking" : "No target");
         telemetry.addData("Turret (deg)", "%.1f", turret.getTurretHeading());

@@ -35,6 +35,9 @@ public class IntakeSubsystem {
         leftIntake.setDirection(DcMotor.Direction.FORWARD);
         rightIntake.setDirection(DcMotor.Direction.REVERSE);
 
+        leftIntake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        rightIntake.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+
         leftIntake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         rightIntake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
@@ -72,13 +75,15 @@ public class IntakeSubsystem {
     }
 
     // TeleOp intake controls
-    public void runIntake(Gamepad gamepad, double power) {
+    public void runIntake(Gamepad gamepad, double feedPower, boolean feeding) {
 
-        if (gamepad.left_trigger > 0.1) {
-            setState(IntakeState.INTAKE, power);
+        if (feeding) {
+            setState(IntakeState.INTAKE, feedPower);
+        } else if (gamepad.left_trigger > 0.1) {
+            setState(IntakeState.INTAKE, 1.0);
 
         } else if (gamepad.left_bumper) {
-            setState(IntakeState.OUTTAKE, power);
+            setState(IntakeState.OUTTAKE, 1.0);
 
         } else {
             setState(IntakeState.IDLE, 0);

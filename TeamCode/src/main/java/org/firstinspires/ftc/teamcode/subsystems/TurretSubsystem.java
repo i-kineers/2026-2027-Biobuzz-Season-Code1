@@ -38,7 +38,9 @@ public class TurretSubsystem {
     // PID Coefficients
     private double kP = 0.01;
     private double kI = 0.001;
-    private double kD = 0.0001;
+    private double kD = 0.00008;
+    private double kFPositive = 0;
+    private double kFNegative = 0;
 
     // PID Variables
     private double integral = 0.0;
@@ -93,7 +95,7 @@ public class TurretSubsystem {
         double currentHeading = getTurretHeading();
 
         // Automatic aiming.
-        if (aim != null) {
+        if (aim != null && aim.isEnabled()) {
 
             double aimingHeading = Math.toDegrees(
                     aim.getCombinedTargetHeading()
@@ -175,10 +177,17 @@ public class TurretSubsystem {
         firstUpdate = false;
         previousError = error;
 
-        double output =
-                proportionalOutput
-                        + integralOutput
-                        + derivativeOutput;
+        double output = proportionalOutput
+                + integralOutput
+                + derivativeOutput;
+
+        if (Math.abs(error) > TOLERANCE) {
+            if (output > 0) {
+                output = Math.max(output, kFPositive);
+            } else if (output < 0) {
+                output = Math.min(output, -kFNegative);
+            }
+        }
 
         return Range.clip(output, -MAX_POWER, MAX_POWER);
     }
@@ -209,6 +218,10 @@ public class TurretSubsystem {
         this.kP = kP;
         this.kI = kI;
         this.kD = kD;
+    }
+
+    public void setServo(double power) {
+        turret.setPower(power);
     }
 
     public double getPower() {

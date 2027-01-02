@@ -2,9 +2,13 @@ package org.firstinspires.ftc.teamcode.TeleopModes;
 
 import com.bylazar.telemetry.PanelsTelemetry;
 import com.bylazar.telemetry.TelemetryManager;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.subsystems.AimingSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem;
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
 
@@ -15,6 +19,11 @@ public class FlywheelTuner extends LinearOpMode {
     public void runOpMode() {
         TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
         Telemetry tunerTelemetry = panels.getWrapper();
+        AimingSubsystem aim = new AimingSubsystem(null, null, true);
+        Follower follower = Constants.create(hardwareMap);
+        Pose startPose = new Pose(mainTeleop.DEFAULT_START_X, mainTeleop.DEFAULT_START_Y,
+                Math.toRadians(mainTeleop.DEFAULT_START_HEADING_DEGREES));
+        follower.setPose(startPose);
         ShooterSubsystem shooter = new ShooterSubsystem(hardwareMap);
         IntakeSubsystem intake = new IntakeSubsystem(hardwareMap);
         // Let PID control the motor throughout tuning; keep the calibrated F values.
@@ -23,14 +32,17 @@ public class FlywheelTuner extends LinearOpMode {
         double changeTPS = 20;
 
         try {
+            tunerTelemetry.addData("Start (in, in, deg)", "%.1f, %.1f, %.1f",
+                    startPose.x(), startPose.y(), Math.toDegrees(startPose.heading()));
             tunerTelemetry.addLine("GP1: D-pad Up/Down = P | Right/Left = I | Y/X = D");
-            tunerTelemetry.addLine("Start/Options = off/on | RT = shoot | Same PID for idle and shooting");
+            tunerTelemetry.addLine("Start/Options = off/on | RT opens gate and runs intake");
             tunerTelemetry.addLine("GP1 LB/RB = shooting target -/+20 TPS (minimum 20 TPS)");
             panels.update(telemetry);
             waitForStart();
 
             while (opModeIsActive()) {
-                intake.runIntake(gamepad1, 1);
+                follower.update();
+                Pose pose = follower.pose();
 
 
                 if (gamepad1.dpadUpWasPressed()) {
@@ -58,23 +70,25 @@ public class FlywheelTuner extends LinearOpMode {
                     shooter.setShootingTargetTPS(Math.max(changeTPS, shooter.SHOOTING_TARGET_TPS - changeTPS));
                 }
 
-                shooter.update(gamepad1, gamepad2);
+                shooter.update(gamepad1, gamepad2, intake);
 
                 tunerTelemetry.addData("Shooter state", shooter.getShooterState());
+                tunerTelemetry.addData("Selected goal", aim.getSelectedGoalName(pose));
+                tunerTelemetry.addData("Distance to goal (in)", "%.2f", aim.getDistanceToGoal(pose));
                 tunerTelemetry.addData("P (D-pad Up/Down)", "%.7f", shooter.kP);
                 tunerTelemetry.addData("I (D-pad Right/Left)", "%.7f", shooter.kI);
                 tunerTelemetry.addData("D (Y/X)", "%.7f", shooter.kD);
-                tunerTelemetry.addData("Idle speed TPS", "%.0f", shooter.IDLE_TARGET_TPS);
-                tunerTelemetry.addData("Shooting speed TPS", "%.0f", shooter.SHOOTING_TARGET_TPS);
+                tunerTelemetry.addData("Selected TPS", "%.0f", ShooterSubsystem.SHOOTING_TARGET_TPS);
                 tunerTelemetry.addData("Target TPS", "%.0f", shooter.getTargetTPS());
                 tunerTelemetry.addData("Actual TPS", "%.0f", shooter.getVelocity());
                 shooter.addRecoveryTelemetry(tunerTelemetry);
-                tunerTelemetry.addLine("One PID set for both speeds. Record P/I/D and copy them into ShooterSubsystem.");
+                tunerTelemetry.addLine("Record P/I/D and copy them into ShooterSubsystem.");
                 panels.update(telemetry);
                 idle();
             }
         } finally {
             shooter.stop();
+            intake.stop();
         }
     }
 }

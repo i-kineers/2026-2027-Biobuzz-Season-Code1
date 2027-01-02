@@ -31,7 +31,7 @@ public class ShootingCommands {
 
     // Holds the lower intake preset with the gate closed
     public Command idle(double seconds) {
-        return runFor(seconds, () -> setShooterState(ShooterSubsystem.ShooterState.INTAKING));
+        return runFor(seconds, () -> shooterSubsystem.setState(ShooterSubsystem.ShooterState.INTAKING));
     }
 
     // Feeds once at speed for the rest of the total shot time
@@ -72,7 +72,7 @@ public class ShootingCommands {
                             && elapsedSeconds < spinUpDeadline
                             && shooterSubsystem.isAtTargetSpeed()) {
 
-                        setShooterState(ShooterSubsystem.ShooterState.SHOOTING);
+                        shooterSubsystem.setState(ShooterSubsystem.ShooterState.SHOOTING);
 
                         intakeSubsystem.setState(IntakeSubsystem.IntakeState.INTAKE, SHOT_FEED_POWER);
 
@@ -109,11 +109,6 @@ public class ShootingCommands {
                 .setDone(() -> timer.seconds() >= seconds)
                 .setEnd(condition -> shooterSubsystem.stop())
                 .requiring(shooterSubsystem);
-    }
-
-    private void setShooterState(ShooterSubsystem.ShooterState state) {
-        shooterSubsystem.shooterState = state;
-        shooterSubsystem.handleShotLogic();
     }
 
     private static void requirePositiveSeconds(double seconds) {

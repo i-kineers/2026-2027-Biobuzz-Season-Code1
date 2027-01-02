@@ -8,7 +8,9 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-/** Calibrates the production single-motor shooter at two applied voltages. */
+import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem;
+
+/** Measures voltage-normalized feedforward at the two production shooter speeds. */
 @TeleOp(name = "Flywheel kF Calibration", group = "Calibration")
 public class AutoCalibration extends LinearOpMode {
 
@@ -28,7 +30,7 @@ public class AutoCalibration extends LinearOpMode {
         flywheel.setPower(0.0);
 
         try {
-            flywheel.setDirection(DcMotor.Direction.FORWARD);
+            flywheel.setDirection(DcMotor.Direction.REVERSE);
             flywheel.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
             flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
             flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
@@ -41,7 +43,7 @@ public class AutoCalibration extends LinearOpMode {
             waitForStart();
             if (isStopRequested()) return;
 
-            CalibrationResult low = performTest(4.0, "LOW SPEED");
+            CalibrationResult low = performTest(ShooterSubsystem.LOW_TARGET_TPS, "LOW SPEED");
             if (low == null) return;
 
             telemetry.addLine("Cooling down for 3 seconds...");
@@ -49,7 +51,7 @@ public class AutoCalibration extends LinearOpMode {
             sleep(3000);
             if (!opModeIsActive()) return;
 
-            CalibrationResult high = performTest(9.0, "HIGH SPEED");
+            CalibrationResult high = performTest(ShooterSubsystem.HIGH_TARGET_TPS, "HIGH SPEED");
             if (high == null) return;
             if (high.tps <= low.tps) {
                 calibrationError("High-speed TPS must exceed low-speed TPS. Check the encoder and battery.");
@@ -59,10 +61,10 @@ public class AutoCalibration extends LinearOpMode {
             while (opModeIsActive()) {
                 telemetry.addLine("--- CALIBRATION RESULTS ---");
                 telemetry.addData("kF_LOW", "%.6f", low.kF);
-                telemetry.addData("LOW_TARGET_TPS", "%.1f", low.tps);
+                telemetry.addData("Low measured TPS", "%.1f", low.tps);
                 telemetry.addData("kF_HIGH", "%.6f", high.kF);
-                telemetry.addData("HIGH_TARGET_TPS", "%.1f", high.tps);
-                telemetry.addLine("Copy all four calibration values into ShooterSubsystem.");
+                telemetry.addData("High measured TPS", "%.1f", high.tps);
+                telemetry.addLine("Copy only kF_LOW and kF_HIGH into ShooterSubsystem.");
                 telemetry.addLine("Press STOP to exit.");
                 telemetry.update();
                 idle();
@@ -73,49 +75,63 @@ public class AutoCalibration extends LinearOpMode {
         }
     }
 
-    /** Measures the last two seconds after spin-up; an aborted test produces no result. */
-    private CalibrationResult performTest(double targetVolts, String label) {
+    private CalibrationResult performTest(double targetTPS, String label) {
         ElapsedTime timer = new ElapsedTime();
+        ElapsedTime stable = new ElapsedTime();
+        double previousTime = 0.0;
+        double appliedVolts = 0.0;
+        double voltsSum = 0.0;
         double tpsSum = 0.0;
         int samples = 0;
 
         try {
             while (opModeIsActive() && timer.seconds() < TEST_SECONDS) {
                 double voltage = batteryVoltageSensor.getVoltage();
-                if (Double.isNaN(voltage) || Double.isInfinite(voltage) || voltage < targetVolts) {
-                    calibrationError("Battery voltage is invalid or too low for " + label + ".");
+                if (!Double.isFinite(voltage) || voltage <= 0.0) {
+                    calibrationError("Invalid battery voltage.");
                     return null;
                 }
 
-                // Reject an unreachable voltage above rather than calibrating clipped power.
-                flywheel.setPower(targetVolts / voltage);
                 double tps = flywheel.getVelocity();
                 if (Double.isNaN(tps) || Double.isInfinite(tps)) {
                     calibrationError("Encoder velocity is invalid.");
                     return null;
                 }
-                if (timer.seconds() >= TEST_SECONDS - SAMPLE_SECONDS) {
+                double now = timer.seconds();
+                double dt = Math.min(now - previousTime, 0.1);
+                previousTime = now;
+                double error = targetTPS - tps;
+                // Integrate speed error independently of the kF values being measured.
+                appliedVolts = Math.max(0, Math.min(voltage, appliedVolts + 0.004 * error * dt));
+                flywheel.setPower(appliedVolts / voltage);
+
+                if (Math.abs(error) > 30 || appliedVolts >= voltage) {
+                    stable.reset();
+                    voltsSum = tpsSum = 0.0;
+                    samples = 0;
+                } else if (stable.seconds() >= 1.0) {
+                    voltsSum += appliedVolts;
                     tpsSum += tps;
                     samples++;
+                    if (stable.seconds() >= 1.0 + SAMPLE_SECONDS && samples >= 10) {
+                        return new CalibrationResult(tpsSum / samples,
+                                voltsSum / (VOLTAGE_REFERENCE * tpsSum));
+                    }
                 }
 
                 telemetry.addData("Phase", label);
-                telemetry.addData("Target Volts", targetVolts);
+                telemetry.addData("Target TPS", targetTPS);
+                telemetry.addData("Applied Volts", appliedVolts);
                 telemetry.addData("Battery Volts", voltage);
                 telemetry.addData("Current TPS", tps);
                 telemetry.update();
                 idle();
             }
 
-            if (!opModeIsActive()) return null;
-            double averageTPS = samples == 0 ? 0.0 : tpsSum / samples;
-            if (averageTPS <= 0.0) {
-                calibrationError("No positive encoder speed measured. Check the encoder and motor direction.");
-                return null;
+            if (opModeIsActive()) {
+                calibrationError("Could not hold " + targetTPS + " TPS. Check battery and encoder.");
             }
-
-            return new CalibrationResult(averageTPS,
-                    (targetVolts / VOLTAGE_REFERENCE) / averageTPS);
+            return null;
         } finally {
             flywheel.setPower(0.0);
         }
