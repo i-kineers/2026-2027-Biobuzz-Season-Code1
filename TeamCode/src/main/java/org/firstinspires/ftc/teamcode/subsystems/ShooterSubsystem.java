@@ -21,7 +21,7 @@ public class ShooterSubsystem {
     public static final double HIGH_TARGET_TPS = 1950;
 
     // Both intake and shooting use this speed, independent of the feedforward calibration points.
-    public static double SHOOTING_TARGET_TPS = 1700;
+    public static double SHOOTING_TARGET_TPS = 1600;
 
     private static final double RECOVERY_START_RATIO = 0.95; // When the flywheel drops below this threshold the bang bang activates.
     private static final double READY_SPEED_RATIO = 0.99;
