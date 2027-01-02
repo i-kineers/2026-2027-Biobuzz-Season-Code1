@@ -7,27 +7,25 @@ import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.Commands.ShootingCommands;
 
-/** Single-motor flywheel control. Call update(gamepad) once per TeleOp loop. */
+/** Single-motor flywheel control. Call update(gamepad1, gamepad2, intake) once per TeleOp loop. */
 public class ShooterSubsystem {
 
     // Starting values from last year's shooter; tune for this motor and gearing.
-    public double kP = 0.0035;
+    public double kP = 0.003;
     public double kI = 0.00001;
-    public double kD = 0.000001;
+    public double kD = 0.00001;
 
-    public double kF_LOW = 0.000467;
-    public double kF_HIGH = 0.000392;
-    public double LOW_TARGET_TPS = 760;
-    public double HIGH_TARGET_TPS = 1460;
+    public double kF_LOW = 0.000403;
+    public double kF_HIGH = 0.0004;
+    public static final double LOW_TARGET_TPS = 1700;
+    public static final double HIGH_TARGET_TPS = 1950;
 
-    // Operating speeds, independent of the feedforward calibration points above.
-    // Idle is a separately tunable preset; changing the shooting target leaves it unchanged.
-    public static double SHOOTING_TARGET_TPS = 1700;
-    public double IDLE_TARGET_TPS = SHOOTING_TARGET_TPS * 1;
+    // Both intake and shooting use this speed, independent of the feedforward calibration points.
+    public static double SHOOTING_TARGET_TPS = 1600;
 
-    private static final double RECOVERY_START_RATIO = 0.95;
-    private static final double READY_SPEED_RATIO = 0.98;
-    public double DANGER_THRESHOLD = RECOVERY_START_RATIO;
+    private static final double RECOVERY_START_RATIO = 0.95; // When the flywheel drops below this threshold the bang bang activates.
+    private static final double READY_SPEED_RATIO = 0.99;
+    public double DANGER_THRESHOLD = 0.8;
     // Maximum power change per update(), matching last year's units.
     // 1.0 permits an immediate change across the full power range.
     public double RECOVERY_SLEW = 1.0;
@@ -38,7 +36,9 @@ public class ShooterSubsystem {
     private final ElapsedTime pidTimer = new ElapsedTime();
     private final ElapsedTime recoveryTimer = new ElapsedTime();
 
-    private static double targetTPS = 0.0;
+    private double targetTPS = 0.0;
+    private double distanceTargetTPS = Double.NaN;
+    private double trimTPS = 0.0;
     private double integralSum = 0.0;
     private double lastError = 0.0;
     private double lastPower = 0.0;
@@ -48,7 +48,7 @@ public class ShooterSubsystem {
     private double lastRecoveryTime = 0.0;
 
     public enum ShooterState {OFF, SHOOTING, INTAKING}
-    public ShooterState shooterState = ShooterState.INTAKING;
+    private ShooterState shooterState = ShooterState.INTAKING;
     public ShooterSubsystem(HardwareMap hardwareMap) {
         gate = hardwareMap.get(Servo.class, "gate");
         gate.setPosition(0.0);
@@ -65,38 +65,55 @@ public class ShooterSubsystem {
         resetController();
     }
 
-    private void handleShotStates(Gamepad gamepad, Gamepad gamepad2) {
-        // OFF stays latched until Start is pressed again.
-        if (gamepad.startWasPressed()) {
-            shooterState = shooterState == ShooterState.OFF
-                    ? ShooterState.INTAKING : ShooterState.OFF;
-        }
-        if (shooterState != ShooterState.OFF) {
-            shooterState = gamepad.right_trigger > 0.3
-                    ? ShooterState.SHOOTING : ShooterState.INTAKING;
-        }
-        if (gamepad2.dpadUpWasPressed()) {
-            increaseTargetTPS();
-        } else if (gamepad2.dpadDownWasPressed()) {
-            decreaseTargetTPS();
+    private void adjustSpeed(Gamepad gamepad2) {
+        int change = gamepad2.dpadUpWasPressed() ? 10 : gamepad2.dpadDownWasPressed() ? -10 : 0;
+        if (Double.isFinite(distanceTargetTPS)) trimTPS += change;
+        else SHOOTING_TARGET_TPS += change;
+    }
+
+    public static double calculateTargetTPS(double distanceInches) {
+//        return (0.0866757 * distanceInches - 4.0667) * distanceInches + 1733.82835;
+        return 1700;
+    }
+
+
+    /** Refresh the setpoint without starting an inactive autonomous command. */
+    public void setGoalDistance(double distanceInches) {
+        distanceTargetTPS = calculateTargetTPS(distanceInches);
+        if (!Double.isFinite(distanceTargetTPS) || distanceInches < 0) {
+            distanceTargetTPS = 0.0;
+            stop();
+        } else if (targetTPS > 0.0) {
+            applyDistanceTarget();
         }
     }
 
-    public void handleShotLogic() {
-        switch (shooterState)  {
-            case OFF:
-                stop();
-                break;
-            case INTAKING:
-                gate.setPosition(0);
-                setTargetTPS(IDLE_TARGET_TPS);
-                break;
-            case SHOOTING:
-                setTargetTPS(SHOOTING_TARGET_TPS);
-                gate.setPosition(targetTPS > 0.0 ? 0.9 : 0.0);
-                break;
+    private void applyDistanceTarget() {
+        // Preserve PID and recovery history as odometry changes between samples.
+        if (distanceTargetTPS <= 0 || distanceTargetTPS + trimTPS <= 0) {
+            stop();
+        } else {
+            targetTPS = distanceTargetTPS + trimTPS;
         }
     }
+
+    public void setState(ShooterState state) {
+        shooterState = state;
+        switch (state) {
+            case OFF:
+                stop();
+                return;
+            case INTAKING:
+                gate.setPosition(0.0);
+                break;
+            case SHOOTING:
+                gate.setPosition(0.9);
+                break;
+        }
+        if (Double.isFinite(distanceTargetTPS)) applyDistanceTarget();
+        else setTargetTPS(SHOOTING_TARGET_TPS);
+    }
+
     public Command autoOPMODEShoot(long durationMs, IntakeSubsystem intakeSubsystem) {
         ShootingCommands shootingCommands = new ShootingCommands(this, intakeSubsystem);
         return durationMs > 0 ? shootingCommands.shoot(durationMs / 1000.0)
@@ -104,20 +121,25 @@ public class ShooterSubsystem {
     }
 
     public void prepareShot() {
-        shooterState = ShooterState.INTAKING;
-        gate.setPosition(0);
-        setTargetTPS(SHOOTING_TARGET_TPS);
+        setState(ShooterState.INTAKING);
     }
 
     public boolean isAtTargetSpeed() {
         return targetTPS > 0.0 && getVelocity() >= targetTPS * READY_SPEED_RATIO;
     }
 
-    /** Selects idle/shooting/off, applies the gate state, and updates motor power. */
-    public void update(Gamepad gamepad, Gamepad gamepad2) {
-        handleShotStates(gamepad, gamepad2);
-        handleShotLogic();
-        update();
+    public void update(Gamepad driver, Gamepad operator, IntakeSubsystem intake) {
+        adjustSpeed(operator);
+        boolean enabled = shooterState != ShooterState.OFF;
+        if (driver.startWasPressed()) enabled = !enabled;
+        updateControls(driver, enabled, intake);
+    }
+
+    public void updateControls(Gamepad driver, boolean enabled, IntakeSubsystem intake) {
+        ShooterState activeState = driver.right_trigger > 0.3 ? ShooterState.SHOOTING : ShooterState.INTAKING;
+        setState(enabled ? activeState : ShooterState.OFF);
+        intake.runIntake(driver, 0.8, shooterState == ShooterState.SHOOTING);
+        if (shooterState != ShooterState.OFF) update();
     }
 
     /** Runs velocity control for a target supplied through setTargetTPS(). */
@@ -191,8 +213,7 @@ public class ShooterSubsystem {
     }
 
     /**
-     * Supplies the shooting preset, including targets from a future dynamic speed system.
-     * Call before update(gamepad). Units are encoder ticks per second, not RPM.
+     * Supplies the manual speed for tuners that do not provide a goal distance.
      */
     public void setShootingTargetTPS(double tps) {
         if (Double.isNaN(tps) || Double.isInfinite(tps) || tps <= 0.0) {
@@ -203,7 +224,7 @@ public class ShooterSubsystem {
 
     /**
      * Direct target for update() without a gamepad. Zero stops the motor immediately.
-     * update(gamepad) selects its own target from the idle/shooting presets.
+     * Gamepad updates use the distance target or the manual preset.
      */
     public void setTargetTPS(double tps) {
         if (Double.isNaN(tps) || Double.isInfinite(tps)) {
@@ -218,14 +239,14 @@ public class ShooterSubsystem {
         }
     }
 
-    /** Stops immediately, bypassing the slew limit. */
     public void addTelemetry(Telemetry telemetry) {
         telemetry.addData("Shooter state", getShooterState());
         telemetry.addData("Shooter target (TPS)", getTargetTPS());
+        if (Double.isFinite(distanceTargetTPS)) telemetry.addData("GP2 trim (TPS)", trimTPS);
         telemetry.addData("Shooter actual (TPS)", getVelocity());
         telemetry.addData("Shooter power", "%.2f", getPower());
         addRecoveryTelemetry(telemetry);
-        telemetry.addLine("GP1 RT: shoot | Start/Options: toggle shooter off/on");
+        telemetry.addLine("GP1 RT: gate + intake | Start/Options: toggle shooter off/on");
     }
 
     public void addRecoveryTelemetry(Telemetry telemetry) {

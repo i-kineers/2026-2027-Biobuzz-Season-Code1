@@ -24,6 +24,8 @@ public class TurretPIDTuner extends OpMode {
     public static double kI = 0.001;
     public static double kD = 0.0001;
 
+    public static double kS = 0;
+
     // Live configurable target
     public static double TARGET_HEADING = 0.0;
     public static double TEST_ANGLE = 20.0;

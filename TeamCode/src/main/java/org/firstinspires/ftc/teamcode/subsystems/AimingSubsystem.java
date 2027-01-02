@@ -69,26 +69,17 @@ public class AimingSubsystem {
         }
         previousAudienceSide = currentAudienceSide;
 
-        Pose goal = getSelectedGoalPose(robot);
-
-        double dx = goal.x() - robot.x();
-        double dy = goal.y() - robot.y();
-
-        if (Math.hypot(dx, dy) < 1e-6) {
+        if (getDistanceToGoal(robot) < 1e-6) {
             targetHeading = Double.NaN;
             return;
         }
 
-        targetHeading = getOdometryTargetHeading(robot, goal);
+        targetHeading = getOdometryTargetHeading(robot, getSelectedGoalPose(robot));
     }
 
     /** Returns turn power for aiming; the caller must apply it as the drive turn input. */
     public double calculateTurnPower(Pose robot, double angularVelocity) {
-        Pose currentGoalPose = getSelectedGoalPose(robot);
-
-        double dx = currentGoalPose.x() - robot.x();
-        double dy = currentGoalPose.y() - robot.y();
-        if (Math.hypot(dx, dy) < 1e-6) {
+        if (getDistanceToGoal(robot) < 1e-6) {
             headingController.reset();
             return 0.0;
         }
@@ -214,6 +205,12 @@ public class AimingSubsystem {
         return getSelectedGoalPose(robot);
     }
 
+    /** Horizontal distance in inches from the odometry pose to the selected hive. */
+    public double getDistanceToGoal(Pose robot) {
+        Pose goal = getSelectedGoalPose(robot);
+        return Math.hypot(goal.x() - robot.x(), goal.y() - robot.y());
+    }
+
     public void addTelemetry(Telemetry telemetry, Pose robot, double angularVelocity) {
         Pose goal = getSelectedGoalPose(robot);
         boolean isAudienceSide = isAudienceSide(robot);
@@ -242,6 +239,7 @@ public class AimingSubsystem {
         telemetry.addLine("===== TARGETING =====");
 
         telemetry.addData("Aim goal X, Y", "%.2f, %.2f", goal.x(), goal.y());
+        telemetry.addData("Distance to goal (in)", "%.2f", getDistanceToGoal(robot));
         telemetry.addData("Odometry target heading (deg)", "%.2f", Math.toDegrees(targetHeading));
 
         telemetry.addLine("===== ROTATIONAL CONTROL =====");
